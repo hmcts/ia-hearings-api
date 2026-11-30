@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.State;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.DispatchPriority;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.ServiceDataResponse;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
 import uk.gov.hmcts.reform.iahearingsapi.domain.handlers.ServiceDataHandler;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataService;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.CURRENT_HEARING_ID;
@@ -101,10 +103,20 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
 
         String caseId = getCaseReference(serviceData);
         log.info("EditListCaseHandler triggered for case " + caseId);
+        AsylumCase asylumCase = coreCaseDataService.getCase(caseId);
+        boolean is24w = asylumCase.read(AsylumCaseFieldDefinition.STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)
+            .map(yesOrNo -> yesOrNo.equals(YES)).orElse(false);
+        Optional<HearingCentre> hearingCentreOptional = asylumCase.read(
+            LIST_CASE_HEARING_CENTRE,
+            HearingCentre.class
+        );
+        if (is24w && hearingCentreOptional.isEmpty()) {
+            triggerListCase(caseId, serviceData, coreCaseDataService, locationRefDataService);
+            return new ServiceDataResponse<>(serviceData);
+        }
+
         StartEventResponse startEventResponse =
             coreCaseDataService.startCaseEvent(EDIT_CASE_LISTING, caseId, CASE_TYPE_ASYLUM);
-        AsylumCase asylumCase = coreCaseDataService.getCaseFromStartedEvent(startEventResponse);
-
         if (tryUpdateListCaseHearingDetails(asylumCase, serviceData, caseId)) {
             log.info("Sending `{}` event for case ID `{}`", EDIT_CASE_LISTING, caseId);
             coreCaseDataService.triggerSubmitEvent(EDIT_CASE_LISTING, caseId, startEventResponse, asylumCase);
