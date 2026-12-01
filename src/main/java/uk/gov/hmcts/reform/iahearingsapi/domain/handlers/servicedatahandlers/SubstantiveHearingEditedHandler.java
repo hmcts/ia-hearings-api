@@ -102,7 +102,7 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
             return false;
         }
 
-        return isSubstantiveListedHearing(serviceData) && targetStates.contains(state);
+        return isSubstantiveListedHearing(serviceData) && state != null && targetStates.contains(state);
     }
 
     public ServiceDataResponse<ServiceData> handle(ServiceData serviceData) {
