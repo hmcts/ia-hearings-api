@@ -110,7 +110,7 @@ class SubstantiveHearingEditedHandlerTest {
     public void setUp() {
 
         substantiveHearingEditedHandler = new SubstantiveHearingEditedHandler(
-            coreCaseDataService, locationRefDataService);
+            locationRefDataService, coreCaseDataService);
         when(serviceData.read(CASE_REF, String.class)).thenReturn(Optional.of(CASE_REFERENCE));
         when(serviceData.read(ServiceDataFieldDefinition.HMC_STATUS, HmcStatus.class))
             .thenReturn(Optional.of(HmcStatus.LISTED));
