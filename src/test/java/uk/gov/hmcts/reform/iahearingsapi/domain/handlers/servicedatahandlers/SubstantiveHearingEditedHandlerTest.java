@@ -102,7 +102,8 @@ class SubstantiveHearingEditedHandlerTest {
 
     private DynamicList hearingLocationList = new DynamicList(
         new Value("231596", "Hendon Magistrates Court"),
-        List.of(new Value("231596", "Hendon Magistrates Court")));
+        List.of(new Value("231596", "Hendon Magistrates Court"))
+    );
 
     @BeforeEach
     public void setUp() {
@@ -121,7 +122,8 @@ class SubstantiveHearingEditedHandlerTest {
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_TYPE, String.class))
             .thenReturn(Optional.of(SUBSTANTIVE.getKey()));
 
-        List<CourtVenue> courtVenueList = List.of(new CourtVenue("Manchester Magistrates",
+        List<CourtVenue> courtVenueList = List.of(new CourtVenue(
+            "Manchester Magistrates",
             COURT_NAME,
             "231596",
             "Y",
@@ -319,21 +321,21 @@ class SubstantiveHearingEditedHandlerTest {
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(INTER))
-                   && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.GLASGOW_TRIBUNALS_CENTRE);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtNineFortyFive);
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(TEL))
-                   && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.REMOTE_HEARING);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtNineFortyFive);
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(TEL))
-                   && hearingLocation.equals(HearingCentre.BIRMINGHAM.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.BIRMINGHAM.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.REMOTE_HEARING);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtTen);
@@ -366,13 +368,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    ONPPRS.name(),
+                    ONPPRS.getLabel()
+                ), List.of(new Value(
                 ONPPRS.name(),
                 ONPPRS.getLabel()
-            ), List.of(new Value(
-                ONPPRS.name(),
-                ONPPRS.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -390,13 +394,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    VID.name(),
+                    VID.getLabel()
+                ), List.of(new Value(
                 VID.name(),
                 VID.getLabel()
-            ), List.of(new Value(
-                VID.name(),
-                VID.getLabel()
-            )))
+            ))
+            )
         );
         verify(asylumCase).write(eq(LIST_CASE_HEARING_CENTRE), any(HearingCentre.class));
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -417,13 +423,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    INTER.name(),
+                    INTER.getLabel()
+                ), List.of(new Value(
                 INTER.name(),
                 INTER.getLabel()
-            ), List.of(new Value(
-                INTER.name(),
-                INTER.getLabel()
-            )))
+            ))
+            )
         );
         verify(asylumCase).write(eq(LIST_CASE_HEARING_CENTRE), any(HearingCentre.class));
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -466,13 +474,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    TEL.name(),
+                    TEL.getLabel()
+                ), List.of(new Value(
                 TEL.name(),
                 TEL.getLabel()
-            ), List.of(new Value(
-                TEL.name(),
-                TEL.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase, never()).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -495,13 +505,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    VID.name(),
+                    VID.getLabel()
+                ), List.of(new Value(
                 VID.name(),
                 VID.getLabel()
-            ), List.of(new Value(
-                VID.name(),
-                VID.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase, never()).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -532,7 +544,8 @@ class SubstantiveHearingEditedHandlerTest {
 
         DynamicList expectedRefDataListingLocation = new DynamicList(
             new Value("231596", COURT_NAME),
-            hearingLocationList.getListItems());
+            hearingLocationList.getListItems()
+        );
 
         if (isRefDataEnabled.equals(YES)) {
             verify(asylumCase).write(IS_REMOTE_HEARING, expectedIsRemoteHearing);
@@ -602,8 +615,12 @@ class SubstantiveHearingEditedHandlerTest {
 
     @Test
     void should_trigger_case_listing_24w_no_hearing_centre() {
-        when(serviceData.read(ServiceDataFieldDefinition.CASE_REF, String.class)).thenReturn(Optional.of(CASE_REFERENCE));
-        when(coreCaseDataService.startCaseEvent(Event.LIST_CASE, CASE_REFERENCE, "Asylum")).thenReturn(startEventResponse);
+        when(serviceData.read(
+            ServiceDataFieldDefinition.CASE_REF,
+            String.class
+        )).thenReturn(Optional.of(CASE_REFERENCE));
+        when(coreCaseDataService.startCaseEvent(Event.LIST_CASE, CASE_REFERENCE, "Asylum")).thenReturn(
+            startEventResponse);
         when(coreCaseDataService.getCaseFromStartedEvent(startEventResponse)).thenReturn(asylumCase);
         when(coreCaseDataService.getCase(CASE_REFERENCE)).thenReturn(asylumCase);
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_CHANNELS))
@@ -616,21 +633,34 @@ class SubstantiveHearingEditedHandlerTest {
             .thenReturn(Optional.of(150));
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_ID, String.class))
             .thenReturn(Optional.of("12345"));
-        when(asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)).thenReturn(Optional.of(YES));
+        when(asylumCase.read(
+            STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED,
+            YesOrNo.class
+        )).thenReturn(Optional.of(YES));
 
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(ARIA_LISTING_REFERENCE, LISTING_REFERENCE);
-        verify(asylumCase).write(LIST_CASE_HEARING_DATE,
-                                 LocalDateTime.of(2023, 9, 29, 9, 45)
-                                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS")));
+        verify(asylumCase).write(
+            LIST_CASE_HEARING_DATE,
+            LocalDateTime.of(2023, 9, 29, 9, 45)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS"))
+        );
         verify(asylumCase).write(LISTING_LENGTH, new HoursMinutes(150));
         verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.GLASGOW_TRIBUNALS_CENTRE);
-        verify(asylumCase).write(HEARING_CHANNEL, new DynamicList(new Value(HearingChannel.INTER.name(),
-                                                                            HearingChannel.INTER.getLabel()),
-                                                                  List.of(new Value(HearingChannel.INTER.name(),
-                                                                                    HearingChannel.INTER.getLabel()))));
+        verify(asylumCase).write(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    HearingChannel.INTER.name(),
+                    HearingChannel.INTER.getLabel()
+                ),
+                List.of(new Value(
+                    HearingChannel.INTER.name(),
+                    HearingChannel.INTER.getLabel()
+                ))
+            )
+        );
 
-        verify(coreCaseDataService).triggerSubmitEvent(Event.LIST_CASE, CASE_REFERENCE,startEventResponse, asylumCase);
+        verify(coreCaseDataService).triggerSubmitEvent(Event.LIST_CASE, CASE_REFERENCE, startEventResponse, asylumCase);
     }
 }
