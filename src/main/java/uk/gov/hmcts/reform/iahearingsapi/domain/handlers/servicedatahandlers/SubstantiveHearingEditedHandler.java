@@ -26,7 +26,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.CURRENT_HEARING_ID;
@@ -65,8 +64,8 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataServi
 @RequiredArgsConstructor
 public class SubstantiveHearingEditedHandler extends ListedHearingService implements ServiceDataHandler<ServiceData> {
 
-    private final CoreCaseDataService coreCaseDataService;
     private final LocationRefDataService locationRefDataService;
+    private final CoreCaseDataService coreCaseDataService;
 
     @Override
     public DispatchPriority getDispatchPriority() {
@@ -77,16 +76,12 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
         requireNonNull(serviceData, "serviceData must not be null");
 
         String caseId = getCaseReference(serviceData);
-        CaseDetails caseDetails = coreCaseDataService
-            .getCaseDetails(caseId);
-        AsylumCase asylumCase = coreCaseDataService.mapCaseDetailsToAsylumCase(caseDetails);
-        State caseState = State.get(caseDetails.getState());
+        CaseDetails details = coreCaseDataService.getCaseDetails(caseId);
+        AsylumCase asylumCase = coreCaseDataService.mapCaseDetailsToAsylumCase(details);
+        State state = State.get(details.getState());
         boolean is24w = asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)
             .map(yesOrNo -> yesOrNo.equals(YES)).orElse(false);
-        Optional<HearingCentre> hearingCentreOptional = asylumCase.read(
-            LIST_CASE_HEARING_CENTRE,
-            HearingCentre.class
-        );
+        boolean isHcEmpty = asylumCase.read(LIST_CASE_HEARING_CENTRE, HearingCentre.class).isEmpty();
         List<State> targetStates = List.of(
             PREPARE_FOR_HEARING,
             FINAL_BUNDLING,
@@ -103,11 +98,11 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
             AWAITING_CLARIFYING_QUESTIONS_ANSWERS
         );
 
-        if (is24w && hearingCentreOptional.isEmpty()) {
+        if (is24w && isHcEmpty) {
             return false;
         }
 
-        return isSubstantiveListedHearing(serviceData) && targetStates.contains(caseState);
+        return isSubstantiveListedHearing(serviceData) && targetStates.contains(state);
     }
 
     public ServiceDataResponse<ServiceData> handle(ServiceData serviceData) {
