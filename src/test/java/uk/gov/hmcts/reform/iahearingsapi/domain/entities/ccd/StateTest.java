@@ -1,8 +1,12 @@
 package uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class StateTest {
 
@@ -53,5 +57,26 @@ public class StateTest {
     @Test
     void fail_if_changes_needed_after_modifying_class() {
         assertEquals(39, State.values().length);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = State.class, names = {"AWAITING_RESPONDENT_EVIDENCE", "CASE_BUILDING", "CASE_UNDER_REVIEW",
+        "RESPONDENT_REVIEW", "SUBMIT_HEARING_REQUIREMENTS", "PREPARE_FOR_HEARING", "FINAL_BUNDLING",
+        "PRE_HEARING", "AWAITING_REASONS_FOR_APPEAL", "REASONS_FOR_APPEAL_SUBMITTED",
+        "AWAITING_CLARIFYING_QUESTIONS_ANSWERS", "CLARIFYING_QUESTIONS_ANSWERS_SUBMITTED",
+        "DECISION"})
+    void isValidListingState_should_be_correct(State state) {
+        assertTrue(state.isValidListingState(true, true));
+        assertFalse(state.isValidListingState(true, false));
+        assertFalse(state.isValidListingState(false, true));
+        assertFalse(state.isValidListingState(false, false));
+    }
+
+    @Test
+    void isValidListingState_should_be_true_always_listing() {
+        assertTrue(State.LISTING.isValidListingState(true, true));
+        assertTrue(State.LISTING.isValidListingState(true, false));
+        assertTrue(State.LISTING.isValidListingState(false, true));
+        assertTrue(State.LISTING.isValidListingState(false, false));
     }
 }
