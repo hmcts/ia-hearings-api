@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition;
@@ -76,8 +77,16 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
         requireNonNull(serviceData, "serviceData must not be null");
 
         String caseId = getCaseReference(serviceData);
-        State caseState = coreCaseDataService
-            .getCaseState(caseId);
+        CaseDetails caseDetails = coreCaseDataService
+            .getCaseDetails(caseId);
+        AsylumCase asylumCase = coreCaseDataService.mapCaseDetailsToAsylumCase(caseDetails);
+        State caseState = State.get(caseDetails.getState());
+        boolean is24w = asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)
+            .map(yesOrNo -> yesOrNo.equals(YES)).orElse(false);
+        Optional<HearingCentre> hearingCentreOptional = asylumCase.read(
+            LIST_CASE_HEARING_CENTRE,
+            HearingCentre.class
+        );
         List<State> targetStates = List.of(
             PREPARE_FOR_HEARING,
             FINAL_BUNDLING,
@@ -94,6 +103,10 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
             AWAITING_CLARIFYING_QUESTIONS_ANSWERS
         );
 
+        if (is24w && hearingCentreOptional.isEmpty()) {
+            return false;
+        }
+
         return isSubstantiveListedHearing(serviceData) && targetStates.contains(caseState);
     }
 
@@ -103,19 +116,8 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
         }
 
         String caseId = getCaseReference(serviceData);
-        log.info("EditListCaseHandler triggered for case " + caseId);
+        log.info("EditListCaseHandler triggered for case {}", caseId);
         AsylumCase asylumCase = coreCaseDataService.getCase(caseId);
-        boolean is24w = asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)
-            .map(yesOrNo -> yesOrNo.equals(YES)).orElse(false);
-        Optional<HearingCentre> hearingCentreOptional = asylumCase.read(
-            LIST_CASE_HEARING_CENTRE,
-            HearingCentre.class
-        );
-        if (is24w && hearingCentreOptional.isEmpty()) {
-            triggerListCase(caseId, serviceData, coreCaseDataService, locationRefDataService);
-            return new ServiceDataResponse<>(serviceData);
-        }
-
         StartEventResponse startEventResponse =
             coreCaseDataService.startCaseEvent(EDIT_CASE_LISTING, caseId, CASE_TYPE_ASYLUM);
         if (tryUpdateListCaseHearingDetails(asylumCase, serviceData, caseId)) {

@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.DynamicList;
@@ -19,7 +20,6 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceData;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.Value;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.State;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.DispatchPriority;
@@ -76,7 +76,6 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataServi
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
-@SuppressWarnings("unchecked")
 class SubstantiveHearingEditedHandlerTest {
 
 
@@ -97,6 +96,8 @@ class SubstantiveHearingEditedHandlerTest {
     AsylumCase asylumCase;
     @Mock
     LocationRefDataService locationRefDataService;
+    @Mock
+    CaseDetails caseDetails;
 
     private SubstantiveHearingEditedHandler substantiveHearingEditedHandler;
 
@@ -117,6 +118,10 @@ class SubstantiveHearingEditedHandlerTest {
             .thenReturn(Optional.of(ListingStatus.FIXED));
         when(coreCaseDataService.getCaseState(CASE_REFERENCE))
             .thenReturn(PREPARE_FOR_HEARING);
+        when(coreCaseDataService.getCaseDetails(CASE_REFERENCE))
+            .thenReturn(caseDetails);
+        when(caseDetails.getState()).thenReturn(String.valueOf(PREPARE_FOR_HEARING));
+        when(coreCaseDataService.mapCaseDetailsToAsylumCase(caseDetails)).thenReturn(asylumCase);
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_CHANNELS))
             .thenReturn(Optional.of(List.of(INTER)));
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_TYPE, String.class))
@@ -176,6 +181,16 @@ class SubstantiveHearingEditedHandlerTest {
         assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
     }
 
+    @Test
+    void should_not_handle_if_24w_case_and_hearing_centre_not_set() {
+        when(asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class))
+            .thenReturn(Optional.of(YesOrNo.YES));
+        when(asylumCase.read(LIST_CASE_HEARING_CENTRE, HearingCentre.class))
+            .thenReturn(Optional.empty());
+
+        assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
+    }
+
     @ParameterizedTest
     @EnumSource(value = State.class, names = {
         "PREPARE_FOR_HEARING",
@@ -193,8 +208,7 @@ class SubstantiveHearingEditedHandlerTest {
         "AWAITING_CLARIFYING_QUESTIONS_ANSWERS"
     }, mode = EnumSource.Mode.EXCLUDE)
     void should_not_handle_if_case_state_invalid(State state) {
-        when(coreCaseDataService.getCaseState(CASE_REFERENCE))
-            .thenReturn(state);
+        when(caseDetails.getState()).thenReturn(String.valueOf(state));
 
         assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
     }
@@ -217,8 +231,7 @@ class SubstantiveHearingEditedHandlerTest {
         "AWAITING_CLARIFYING_QUESTIONS_ANSWERS"
     })
     void should_handle_if_case_state_valid(State state) {
-        when(coreCaseDataService.getCaseState(CASE_REFERENCE))
-            .thenReturn(state);
+        when(caseDetails.getState()).thenReturn(String.valueOf(state));
 
         assertTrue(substantiveHearingEditedHandler.canHandle(serviceData));
     }
@@ -611,56 +624,5 @@ class SubstantiveHearingEditedHandlerTest {
         caseData.put(LISTING_LENGTH.value(), new HoursMinutes(150));
         caseData.put(LIST_CASE_HEARING_CENTRE.value(), HearingCentre.GLASGOW_TRIBUNALS_CENTRE);
         return caseData;
-    }
-
-    @Test
-    void should_trigger_case_listing_24w_no_hearing_centre() {
-        when(serviceData.read(
-            ServiceDataFieldDefinition.CASE_REF,
-            String.class
-        )).thenReturn(Optional.of(CASE_REFERENCE));
-        when(coreCaseDataService.startCaseEvent(Event.LIST_CASE, CASE_REFERENCE, "Asylum")).thenReturn(
-            startEventResponse);
-        when(coreCaseDataService.getCaseFromStartedEvent(startEventResponse)).thenReturn(asylumCase);
-        when(coreCaseDataService.getCase(CASE_REFERENCE)).thenReturn(asylumCase);
-        when(serviceData.read(ServiceDataFieldDefinition.HEARING_CHANNELS))
-            .thenReturn(Optional.of(List.of(HearingChannel.INTER)));
-        when(serviceData.read(ServiceDataFieldDefinition.NEXT_HEARING_DATE, LocalDateTime.class))
-            .thenReturn(Optional.of(NEXT_HEARING_DATE));
-        when(serviceData.read(ServiceDataFieldDefinition.HEARING_VENUE_ID, String.class))
-            .thenReturn(Optional.of(HEARING_VENUE_ID));
-        when(serviceData.read(DURATION, Integer.class))
-            .thenReturn(Optional.of(150));
-        when(serviceData.read(ServiceDataFieldDefinition.HEARING_ID, String.class))
-            .thenReturn(Optional.of("12345"));
-        when(asylumCase.read(
-            STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED,
-            YesOrNo.class
-        )).thenReturn(Optional.of(YES));
-
-        substantiveHearingEditedHandler.handle(serviceData);
-
-        verify(asylumCase).write(ARIA_LISTING_REFERENCE, LISTING_REFERENCE);
-        verify(asylumCase).write(
-            LIST_CASE_HEARING_DATE,
-            LocalDateTime.of(2023, 9, 29, 9, 45)
-                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS"))
-        );
-        verify(asylumCase).write(LISTING_LENGTH, new HoursMinutes(150));
-        verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.GLASGOW_TRIBUNALS_CENTRE);
-        verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(
-                new Value(
-                    HearingChannel.INTER.name(),
-                    HearingChannel.INTER.getLabel()
-                ),
-                List.of(new Value(
-                    HearingChannel.INTER.name(),
-                    HearingChannel.INTER.getLabel()
-                ))
-            )
-        );
-
-        verify(coreCaseDataService).triggerSubmitEvent(Event.LIST_CASE, CASE_REFERENCE, startEventResponse, asylumCase);
     }
 }

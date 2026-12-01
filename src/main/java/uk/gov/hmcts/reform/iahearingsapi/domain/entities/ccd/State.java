@@ -77,8 +77,8 @@ public enum State {
         return lookup.get(name);
     }
 
-    public boolean isValidListingState(boolean is24w) {
-        if (is24w) {
+    public boolean isValidListingState(boolean is24w, boolean hearingCentreEmpty) {
+        if (is24w && hearingCentreEmpty) {
             return Set.of(
                 AWAITING_RESPONDENT_EVIDENCE,
                 CASE_BUILDING,

@@ -61,33 +61,22 @@ public class StateTest {
 
     @ParameterizedTest
     @EnumSource(value = State.class, names = {"AWAITING_RESPONDENT_EVIDENCE", "CASE_BUILDING", "CASE_UNDER_REVIEW",
-        "RESPONDENT_REVIEW", "SUBMIT_HEARING_REQUIREMENTS", "LISTING", "PREPARE_FOR_HEARING", "FINAL_BUNDLING",
-        "PRE_HEARING", "AWAITING_REASONS_FOR_APPEAL", "REASONS_FOR_APPEAL_SUBMITTED",
-        "AWAITING_CLARIFYING_QUESTIONS_ANSWERS", "CLARIFYING_QUESTIONS_ANSWERS_SUBMITTED",
-        "DECISION"}, mode = EnumSource.Mode.EXCLUDE)
-    void isValidListingState_should_be_false_24w(State state) {
-        assertFalse(state.isValidListingState(true));
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = State.class, names = {"LISTING"}, mode = EnumSource.Mode.EXCLUDE)
-    void isValidListingState_should_be_false_non_24w(State state) {
-        assertFalse(state.isValidListingState(false));
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = State.class, names = {"AWAITING_RESPONDENT_EVIDENCE", "CASE_BUILDING", "CASE_UNDER_REVIEW",
-        "RESPONDENT_REVIEW", "SUBMIT_HEARING_REQUIREMENTS", "LISTING", "PREPARE_FOR_HEARING", "FINAL_BUNDLING",
+        "RESPONDENT_REVIEW", "SUBMIT_HEARING_REQUIREMENTS", "PREPARE_FOR_HEARING", "FINAL_BUNDLING",
         "PRE_HEARING", "AWAITING_REASONS_FOR_APPEAL", "REASONS_FOR_APPEAL_SUBMITTED",
         "AWAITING_CLARIFYING_QUESTIONS_ANSWERS", "CLARIFYING_QUESTIONS_ANSWERS_SUBMITTED",
         "DECISION"})
-    void isValidListingState_should_be_true_24w(State state) {
-        assertTrue(state.isValidListingState(true));
+    void isValidListingState_should_be_correct(State state) {
+        assertTrue(state.isValidListingState(true, true));
+        assertFalse(state.isValidListingState(true, false));
+        assertFalse(state.isValidListingState(false, true));
+        assertFalse(state.isValidListingState(false, false));
     }
 
-    @ParameterizedTest
-    @EnumSource(value = State.class, names = {"LISTING"})
-    void isValidListingState_should_be_true_non_24w(State state) {
-        assertTrue(state.isValidListingState(false));
+    @Test
+    void isValidListingState_should_be_true_always_listing() {
+        assertTrue(State.LISTING.isValidListingState(true, true));
+        assertTrue(State.LISTING.isValidListingState(true, false));
+        assertTrue(State.LISTING.isValidListingState(false, true));
+        assertTrue(State.LISTING.isValidListingState(false, false));
     }
 }
