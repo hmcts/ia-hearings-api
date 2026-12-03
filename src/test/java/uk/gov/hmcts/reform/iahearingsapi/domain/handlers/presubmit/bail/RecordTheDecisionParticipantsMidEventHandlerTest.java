@@ -60,7 +60,7 @@ class RecordTheDecisionParticipantsMidEventHandlerTest {
     @BeforeEach
     void setUp() {
         when(callback.getCaseDetails()).thenReturn(caseDetails);
-        when(callback.getEvent()).thenReturn(Event.RECORD_THE_DECISION);
+        when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
         when(callback.getPageId()).thenReturn(RecordTheDecisionParticipantsMidEventHandler.TIMES_PAGE_ID);
         when(caseDetails.getCaseData()).thenReturn(bailCase);
         when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(actuals());
@@ -132,7 +132,7 @@ class RecordTheDecisionParticipantsMidEventHandlerTest {
     }
 
     @Test
-    void should_only_handle_the_times_page_of_record_the_decision() {
+    void should_only_handle_the_times_page_of_record_attendees_and_duration() {
         assertTrue(handler.canHandle(MID_EVENT, callback));
         assertFalse(handler.canHandle(ABOUT_TO_SUBMIT, callback));
 
@@ -140,7 +140,7 @@ class RecordTheDecisionParticipantsMidEventHandlerTest {
         assertFalse(handler.canHandle(MID_EVENT, callback));
 
         when(callback.getPageId()).thenReturn(RecordTheDecisionParticipantsMidEventHandler.TIMES_PAGE_ID);
-        when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
+        when(callback.getEvent()).thenReturn(Event.LIST_CASE);
         assertFalse(handler.canHandle(MID_EVENT, callback));
 
         assertThatThrownBy(() -> handler.handle(MID_EVENT, callback))

@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.mappers.HearingParticipantsMappe
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 
 /**
- * Pre-fills the participants page of the record the decision event with the attendees HMC has for the chosen
+ * Pre-fills the participants page of the record attendees and duration event with the attendees HMC has for the chosen
  * hearing day.
  */
 @Component
@@ -38,7 +38,7 @@ public class RecordTheDecisionParticipantsMidEventHandler implements PreSubmitCa
         requireNonNull(callback, "callback must not be null");
 
         return callbackStage == PreSubmitCallbackStage.MID_EVENT
-               && callback.getEvent() == Event.RECORD_THE_DECISION
+               && callback.getEvent() == Event.RECORD_ATTENDEES_AND_DURATION
                && Objects.equals(callback.getPageId(), TIMES_PAGE_ID);
     }
 

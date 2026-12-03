@@ -39,7 +39,7 @@ class BailPreSubmitCallbackDispatcherTest {
     @Test
     void should_authorise_the_event_and_dispatch_to_the_handlers_that_can_handle_it() {
         BailCase updatedCase = new BailCase();
-        when(callback.getEvent()).thenReturn(Event.RECORD_THE_DECISION);
+        when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
         when(callback.getCaseDetails()).thenReturn(caseDetails);
         when(caseDetails.getCaseData()).thenReturn(new BailCase());
         when(handler.getDispatchPriority()).thenReturn(DispatchPriority.LATE);
@@ -56,7 +56,7 @@ class BailPreSubmitCallbackDispatcherTest {
             dispatcher.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertEquals(updatedCase, response.getData());
-        verify(ccdEventAuthorizor).throwIfNotAuthorized(Event.RECORD_THE_DECISION);
+        verify(ccdEventAuthorizor).throwIfNotAuthorized(Event.RECORD_ATTENDEES_AND_DURATION);
         verify(otherHandler, never()).handle(any(), any());
     }
 }

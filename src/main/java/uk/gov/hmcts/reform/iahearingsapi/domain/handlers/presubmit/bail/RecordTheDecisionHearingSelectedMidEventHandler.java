@@ -40,7 +40,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 
 /**
- * Fills in the details of the hearing chosen on the record the decision event from HMC.
+ * Fills in the details of the hearing chosen on the record attendees and duration event from HMC.
  */
 @Component
 @Slf4j
@@ -60,7 +60,7 @@ public class RecordTheDecisionHearingSelectedMidEventHandler implements PreSubmi
         requireNonNull(callback, "callback must not be null");
 
         return callbackStage == PreSubmitCallbackStage.MID_EVENT
-               && callback.getEvent() == Event.RECORD_THE_DECISION
+               && callback.getEvent() == Event.RECORD_ATTENDEES_AND_DURATION
                && Objects.equals(callback.getPageId(), SELECT_HEARING_PAGE_ID);
     }
 

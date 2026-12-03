@@ -78,7 +78,7 @@ class RecordTheDecisionHearingActualsHandlerTest {
     @BeforeEach
     void setUp() {
         when(callback.getCaseDetails()).thenReturn(caseDetails);
-        when(callback.getEvent()).thenReturn(Event.RECORD_THE_DECISION);
+        when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
         when(caseDetails.getId()).thenReturn(1234L);
         when(caseDetails.getCaseData()).thenReturn(bailCase);
 
@@ -264,11 +264,11 @@ class RecordTheDecisionHearingActualsHandlerTest {
     }
 
     @Test
-    void should_only_handle_about_to_submit_of_record_the_decision() {
+    void should_only_handle_about_to_submit_of_record_attendees_and_duration() {
         for (Event event : Event.values()) {
             when(callback.getEvent()).thenReturn(event);
             for (PreSubmitCallbackStage stage : PreSubmitCallbackStage.values()) {
-                boolean expected = event == Event.RECORD_THE_DECISION && stage == ABOUT_TO_SUBMIT;
+                boolean expected = event == Event.RECORD_ATTENDEES_AND_DURATION && stage == ABOUT_TO_SUBMIT;
                 assertEquals(expected, handler.canHandle(stage, callback));
             }
         }

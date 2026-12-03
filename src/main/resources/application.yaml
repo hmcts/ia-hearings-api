@@ -107,6 +107,7 @@ security:
     # Bails events below should be removed once Bails service is undergoing IDAM to AM migration - see DIAC-855
     caseworker-ia-admofficer:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
     hearing-centre-admin:
@@ -238,24 +239,31 @@ security:
     caseworker-ia-respondentofficer:
     caseworker-ia-iacjudge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     senior-judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     leadership-judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     fee-paid-judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     lead-judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     hearing-judge:
       - "recordTheDecision"
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     ftpa-judge:
       - "decideAnApplication"
