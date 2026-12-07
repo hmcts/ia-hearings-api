@@ -1,5 +1,44 @@
 package uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers;
 
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.DynamicList;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceData;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.Value;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.State;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.DispatchPriority;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.ListingStatus;
+import uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.iahearingsapi.domain.service.LocationRefDataService;
+import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.refdata.CourtVenue;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,6 +60,7 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldD
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_CENTRE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_DATE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.CASE_REF;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.DURATION;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.EDIT_CASE_LISTING;
@@ -77,7 +117,6 @@ import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.refdata.Co
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
-@SuppressWarnings("unchecked")
 class SubstantiveHearingEditedHandlerTest {
 
 
@@ -98,18 +137,21 @@ class SubstantiveHearingEditedHandlerTest {
     AsylumCase asylumCase;
     @Mock
     LocationRefDataService locationRefDataService;
+    @Mock
+    CaseDetails caseDetails;
 
     private SubstantiveHearingEditedHandler substantiveHearingEditedHandler;
 
     private DynamicList hearingLocationList = new DynamicList(
         new Value("231596", "Hendon Magistrates Court"),
-        List.of(new Value("231596", "Hendon Magistrates Court")));
+        List.of(new Value("231596", "Hendon Magistrates Court"))
+    );
 
     @BeforeEach
     public void setUp() {
 
         substantiveHearingEditedHandler = new SubstantiveHearingEditedHandler(
-            coreCaseDataService, locationRefDataService);
+            locationRefDataService, coreCaseDataService);
         when(serviceData.read(CASE_REF, String.class)).thenReturn(Optional.of(CASE_REFERENCE));
         when(serviceData.read(ServiceDataFieldDefinition.HMC_STATUS, HmcStatus.class))
             .thenReturn(Optional.of(HmcStatus.LISTED));
@@ -117,12 +159,17 @@ class SubstantiveHearingEditedHandlerTest {
             .thenReturn(Optional.of(ListingStatus.FIXED));
         when(coreCaseDataService.getCaseState(CASE_REFERENCE))
             .thenReturn(PREPARE_FOR_HEARING);
+        when(coreCaseDataService.getCaseDetails(CASE_REFERENCE))
+            .thenReturn(caseDetails);
+        when(caseDetails.getState()).thenReturn(String.valueOf(PREPARE_FOR_HEARING));
+        when(coreCaseDataService.mapCaseDetailsToAsylumCase(caseDetails)).thenReturn(asylumCase);
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_CHANNELS))
             .thenReturn(Optional.of(List.of(INTER)));
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_TYPE, String.class))
             .thenReturn(Optional.of(SUBSTANTIVE.getKey()));
 
-        List<CourtVenue> courtVenueList = List.of(new CourtVenue("Manchester Magistrates",
+        List<CourtVenue> courtVenueList = List.of(new CourtVenue(
+            "Manchester Magistrates",
             COURT_NAME,
             "231596",
             "Y",
@@ -175,6 +222,16 @@ class SubstantiveHearingEditedHandlerTest {
         assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
     }
 
+    @Test
+    void should_not_handle_if_24w_case_and_hearing_centre_not_set() {
+        when(asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class))
+            .thenReturn(Optional.of(YesOrNo.YES));
+        when(asylumCase.read(LIST_CASE_HEARING_CENTRE, HearingCentre.class))
+            .thenReturn(Optional.empty());
+
+        assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
+    }
+
     @ParameterizedTest
     @EnumSource(value = State.class, names = {
         "PREPARE_FOR_HEARING",
@@ -192,8 +249,7 @@ class SubstantiveHearingEditedHandlerTest {
         "AWAITING_CLARIFYING_QUESTIONS_ANSWERS"
     }, mode = EnumSource.Mode.EXCLUDE)
     void should_not_handle_if_case_state_invalid(State state) {
-        when(coreCaseDataService.getCaseState(CASE_REFERENCE))
-            .thenReturn(state);
+        when(caseDetails.getState()).thenReturn(String.valueOf(state));
 
         assertFalse(substantiveHearingEditedHandler.canHandle(serviceData));
     }
@@ -216,8 +272,7 @@ class SubstantiveHearingEditedHandlerTest {
         "AWAITING_CLARIFYING_QUESTIONS_ANSWERS"
     })
     void should_handle_if_case_state_valid(State state) {
-        when(coreCaseDataService.getCaseState(CASE_REFERENCE))
-            .thenReturn(state);
+        when(caseDetails.getState()).thenReturn(String.valueOf(state));
 
         assertTrue(substantiveHearingEditedHandler.canHandle(serviceData));
     }
@@ -320,21 +375,21 @@ class SubstantiveHearingEditedHandlerTest {
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(INTER))
-                   && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.GLASGOW_TRIBUNALS_CENTRE);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtNineFortyFive);
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(TEL))
-                   && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.GLASGOW.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.REMOTE_HEARING);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtNineFortyFive);
             verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
 
         } else if (hearingChannel.equals(List.of(TEL))
-                   && hearingLocation.equals(HearingCentre.BIRMINGHAM.getEpimsId())) {
+            && hearingLocation.equals(HearingCentre.BIRMINGHAM.getEpimsId())) {
 
             verify(asylumCase).write(LIST_CASE_HEARING_CENTRE, HearingCentre.REMOTE_HEARING);
             verify(asylumCase).write(LIST_CASE_HEARING_DATE, dateTimeAtTen);
@@ -367,13 +422,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    ONPPRS.name(),
+                    ONPPRS.getLabel()
+                ), List.of(new Value(
                 ONPPRS.name(),
                 ONPPRS.getLabel()
-            ), List.of(new Value(
-                ONPPRS.name(),
-                ONPPRS.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -391,13 +448,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    VID.name(),
+                    VID.getLabel()
+                ), List.of(new Value(
                 VID.name(),
                 VID.getLabel()
-            ), List.of(new Value(
-                VID.name(),
-                VID.getLabel()
-            )))
+            ))
+            )
         );
         verify(asylumCase).write(eq(LIST_CASE_HEARING_CENTRE), any(HearingCentre.class));
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -418,13 +477,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    INTER.name(),
+                    INTER.getLabel()
+                ), List.of(new Value(
                 INTER.name(),
                 INTER.getLabel()
-            ), List.of(new Value(
-                INTER.name(),
-                INTER.getLabel()
-            )))
+            ))
+            )
         );
         verify(asylumCase).write(eq(LIST_CASE_HEARING_CENTRE), any(HearingCentre.class));
         verify(asylumCase).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -467,13 +528,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    TEL.name(),
+                    TEL.getLabel()
+                ), List.of(new Value(
                 TEL.name(),
                 TEL.getLabel()
-            ), List.of(new Value(
-                TEL.name(),
-                TEL.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase, never()).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -496,13 +559,15 @@ class SubstantiveHearingEditedHandlerTest {
         substantiveHearingEditedHandler.handle(serviceData);
 
         verify(asylumCase).write(
-            HEARING_CHANNEL, new DynamicList(new Value(
+            HEARING_CHANNEL, new DynamicList(
+                new Value(
+                    VID.name(),
+                    VID.getLabel()
+                ), List.of(new Value(
                 VID.name(),
                 VID.getLabel()
-            ), List.of(new Value(
-                VID.name(),
-                VID.getLabel()
-            )))
+            ))
+            )
         );
 
         verify(asylumCase, never()).write(SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK, YES);
@@ -591,7 +656,8 @@ class SubstantiveHearingEditedHandlerTest {
 
         DynamicList expectedRefDataListingLocation = new DynamicList(
             new Value("231596", COURT_NAME),
-            hearingLocationList.getListItems());
+            hearingLocationList.getListItems()
+        );
 
         if (isRefDataEnabled.equals(YES)) {
             verify(asylumCase).write(IS_REMOTE_HEARING, expectedIsRemoteHearing);
@@ -619,7 +685,7 @@ class SubstantiveHearingEditedHandlerTest {
             .thenReturn(Optional.of(CASE_REFERENCE));
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_ID, String.class))
             .thenReturn(Optional.of(HEARING_ID));
-        when(coreCaseDataService.getCaseFromStartedEvent(startEventResponse))
+        when(coreCaseDataService.getCase(CASE_REFERENCE))
             .thenReturn(asylumCase);
         when(serviceData.read(ServiceDataFieldDefinition.HEARING_CHANNELS))
             .thenReturn(Optional.of(List.of(INTER)));
