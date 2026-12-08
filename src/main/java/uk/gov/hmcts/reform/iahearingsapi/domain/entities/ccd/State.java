@@ -3,8 +3,10 @@ package uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
 import com.fasterxml.jackson.annotation.JsonValue;
+
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 public enum State {
 
@@ -75,4 +77,26 @@ public enum State {
         return lookup.get(name);
     }
 
+    public boolean isValidListingState(boolean is24w, boolean hearingCentreEmpty) {
+        if (is24w && hearingCentreEmpty) {
+            return Set.of(
+                AWAITING_RESPONDENT_EVIDENCE,
+                CASE_BUILDING,
+                CASE_UNDER_REVIEW,
+                RESPONDENT_REVIEW,
+                SUBMIT_HEARING_REQUIREMENTS,
+                LISTING,
+                PREPARE_FOR_HEARING,
+                FINAL_BUNDLING,
+                PRE_HEARING,
+                AWAITING_REASONS_FOR_APPEAL,
+                REASONS_FOR_APPEAL_SUBMITTED,
+                AWAITING_CLARIFYING_QUESTIONS_ANSWERS,
+                CLARIFYING_QUESTIONS_ANSWERS_SUBMITTED,
+                DECISION
+            ).contains(this);
+        } else {
+            return this.equals(LISTING);
+        }
+    }
 }

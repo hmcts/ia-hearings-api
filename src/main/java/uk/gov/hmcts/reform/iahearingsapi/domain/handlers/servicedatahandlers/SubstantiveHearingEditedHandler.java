@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition;
@@ -15,6 +16,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.State;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.DispatchPriority;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.ServiceDataResponse;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
 import uk.gov.hmcts.reform.iahearingsapi.domain.handlers.ServiceDataHandler;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataService;
@@ -36,6 +38,7 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldD
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_CENTRE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_DATE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.SHOULD_TRIGGER_REVIEW_INTERPRETER_TASK;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre.REMOTE_HEARING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.NEXT_HEARING_DATE;
@@ -65,8 +68,8 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.service.CoreCaseDataServi
 @RequiredArgsConstructor
 public class SubstantiveHearingEditedHandler extends ListedHearingService implements ServiceDataHandler<ServiceData> {
 
-    private final CoreCaseDataService coreCaseDataService;
     private final LocationRefDataService locationRefDataService;
+    private final CoreCaseDataService coreCaseDataService;
 
     @Override
     public DispatchPriority getDispatchPriority() {
@@ -77,8 +80,12 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
         requireNonNull(serviceData, "serviceData must not be null");
 
         String caseId = getCaseReference(serviceData);
-        State caseState = coreCaseDataService
-            .getCaseState(caseId);
+        CaseDetails details = coreCaseDataService.getCaseDetails(caseId);
+        AsylumCase asylumCase = coreCaseDataService.mapCaseDetailsToAsylumCase(details);
+        State state = State.get(details.getState());
+        boolean is24w = asylumCase.read(STF_24W_PREVIOUS_STATUS_WAS_YES_AUTO_GENERATED, YesOrNo.class)
+            .map(yesOrNo -> yesOrNo.equals(YES)).orElse(false);
+        boolean isHcEmpty = asylumCase.read(LIST_CASE_HEARING_CENTRE, HearingCentre.class).isEmpty();
         List<State> targetStates = List.of(
             PREPARE_FOR_HEARING,
             FINAL_BUNDLING,
@@ -95,7 +102,11 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
             AWAITING_CLARIFYING_QUESTIONS_ANSWERS
         );
 
-        return isSubstantiveListedHearing(serviceData) && targetStates.contains(caseState);
+        if (is24w && isHcEmpty) {
+            return false;
+        }
+
+        return isSubstantiveListedHearing(serviceData) && state != null && targetStates.contains(state);
     }
 
     public ServiceDataResponse<ServiceData> handle(ServiceData serviceData) {
@@ -104,11 +115,10 @@ public class SubstantiveHearingEditedHandler extends ListedHearingService implem
         }
 
         String caseId = getCaseReference(serviceData);
-        log.info("EditListCaseHandler triggered for case " + caseId);
+        log.info("EditListCaseHandler triggered for case {}", caseId);
+        AsylumCase asylumCase = coreCaseDataService.getCase(caseId);
         StartEventResponse startEventResponse =
             coreCaseDataService.startCaseEvent(EDIT_CASE_LISTING, caseId, CASE_TYPE_ASYLUM);
-        AsylumCase asylumCase = coreCaseDataService.getCaseFromStartedEvent(startEventResponse);
-
         if (tryUpdateListCaseHearingDetails(asylumCase, serviceData, caseId)) {
             log.info("Sending `{}` event for case ID `{}`", EDIT_CASE_LISTING, caseId);
             coreCaseDataService.triggerSubmitEvent(EDIT_CASE_LISTING, caseId, startEventResponse, asylumCase);

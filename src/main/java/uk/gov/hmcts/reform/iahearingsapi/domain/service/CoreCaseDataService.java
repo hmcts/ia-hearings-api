@@ -1,10 +1,5 @@
 package uk.gov.hmcts.reform.iahearingsapi.domain.service;
 
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.Collections;
-import java.util.ConcurrentModificationException;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,6 +16,13 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.State;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.caselinking.GetLinkedCasesResponse;
 import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.LinkedCasesApi;
 import uk.gov.hmcts.reform.iahearingsapi.infrastructure.security.idam.IdentityManagerResponseException;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Collections;
+import java.util.ConcurrentModificationException;
+import java.util.Map;
+
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.HEARING_CANCELLED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.HEARING_COMPLETED_OR_CANCELLED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.UPDATE_NEXT_HEARING_INFO;
@@ -73,6 +75,10 @@ public class CoreCaseDataService {
 
     public State getCaseState(String caseId) {
         return State.get(getCaseDetails(caseId).getState());
+    }
+
+    public AsylumCase mapCaseDetailsToAsylumCase(CaseDetails caseDetails) {
+        return iaCcdConvertService.convertToAsylumCaseData(caseDetails.getData());
     }
 
     public CaseDetails triggerSubmitEvent(Event event,
