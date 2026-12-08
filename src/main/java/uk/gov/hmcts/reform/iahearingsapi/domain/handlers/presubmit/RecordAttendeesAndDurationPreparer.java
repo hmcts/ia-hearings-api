@@ -56,7 +56,7 @@ public class RecordAttendeesAndDurationPreparer implements PreSubmitCallbackHand
             ATTENDEES_AND_DURATION_HEARING,
             HearingsToDynamicListMapper.map(
                 hearings,
-                Set.of(HmcStatus.AWAITING_ACTUALS),
+                Set.of(HmcStatus.AWAITING_ACTUALS, HmcStatus.COMPLETED),
                 Set.of(HearingType.SUBSTANTIVE, HearingType.CASE_MANAGEMENT_REVIEW)
             )
         );
