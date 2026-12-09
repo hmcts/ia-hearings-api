@@ -7,7 +7,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.DynamicList;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingParticipant;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.Value;
@@ -16,7 +18,9 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.PartyType;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualDayParty;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualHearingDay;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualIndividualDetails;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActuals;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActualsData;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingPlanned;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.IndividualDetails;
@@ -34,21 +38,24 @@ public final class HearingParticipantsMapper {
     private HearingParticipantsMapper() {
     }
 
-    /**
-     * The individuals planned to attend the chosen hearing day, pre-filled from HMC.
-     *
-     * @param actuals           HMC's hearing actuals for the hearing
-     * @param selectedStartTime the planned start time of the chosen hearing day; the first day is used if no day
-     *                          matches
-     * @return the attendees, without organisations
-     */
     public static List<IdValue<HearingParticipant>> toParticipants(
         HearingActualsData actuals,
         String selectedStartTime
     ) {
-        List<Party> parties = selectedHearingDay(actuals, selectedStartTime)
+        Optional<PlannedHearingDay> plannedDay = selectedHearingDay(actuals, selectedStartTime);
+
+        Optional<List<ActualDayParty>> recordedParties = plannedDay
+            .flatMap(day -> findActualHearingDay(actuals, day.getPlannedStartTime()))
+            .map(ActualHearingDay::getActualDayParties)
+            .filter(parties -> !parties.isEmpty());
+        if (recordedParties.isPresent()) {
+            return fromActualDayParties(recordedParties.get(), plannedPartyIds(actuals));
+        }
+
+        List<Party> parties = plannedDay
             .map(PlannedHearingDay::getParties)
             .orElse(List.of());
+
         List<IdValue<HearingParticipant>> participants = new ArrayList<>();
         for (Party party : parties) {
             // only individuals attend; organisations (e.g. the Home Office, a legal rep's firm) are not listed
@@ -60,12 +67,21 @@ public final class HearingParticipantsMapper {
         return participants;
     }
 
-    /**
-     * The attendees recorded on the page, as HMC's actual day parties.
-     *
-     * @param participants the attendees recorded on the page
-     * @return the parties to send to HMC with the hearing actuals
-     */
+    public static Optional<ActualHearingDay> findActualHearingDay(HearingActualsData actuals, String plannedStartTime) {
+        String plannedDate = toDate(plannedStartTime);
+        if (plannedDate == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(actuals)
+            .map(HearingActualsData::getHearingActuals)
+            .map(HearingActuals::getActualHearingDays)
+            .orElse(Set.of())
+            .stream()
+            .filter(Objects::nonNull)
+            .filter(day -> day.getHearingDate() != null && day.getHearingDate().startsWith(plannedDate))
+            .findFirst();
+    }
+
     public static List<ActualDayParty> toActualDayParties(List<HearingParticipant> participants) {
         List<String> partyIds = participants.stream()
             .map(participant -> Optional.ofNullable(blankToNull(participant.getPartyId()))
@@ -100,6 +116,90 @@ public final class HearingParticipantsMapper {
             .filter(day -> Objects.equals(day.getPlannedStartTime(), selectedStartTime))
             .findFirst()
             .or(() -> days.stream().findFirst());
+    }
+
+    private static String toDate(String plannedStartTime) {
+        if (plannedStartTime == null || plannedStartTime.length() < 10) {
+            return null;
+        }
+        return plannedStartTime.substring(0, 10);
+    }
+
+    private static Set<String> plannedPartyIds(HearingActualsData actuals) {
+        return Optional.ofNullable(actuals)
+            .map(HearingActualsData::getHearingPlanned)
+            .map(HearingPlanned::getPlannedHearingDays)
+            .orElse(List.of())
+            .stream()
+            .flatMap(day -> Optional.ofNullable(day.getParties()).orElse(List.of()).stream())
+            .map(Party::getPartyId)
+            .filter(HearingParticipantsMapper::isNotBlank)
+            .collect(Collectors.toSet());
+    }
+
+    private static List<IdValue<HearingParticipant>> fromActualDayParties(
+        List<ActualDayParty> parties,
+        Set<String> plannedPartyIds
+    ) {
+        Map<String, String> roleByPartyId = new HashMap<>();
+        for (ActualDayParty party : parties) {
+            String role = toRole(normalise(party.getPartyRole()));
+            if (isNotBlank(party.getActualPartyId()) && role != null) {
+                roleByPartyId.putIfAbsent(party.getActualPartyId(), role);
+            }
+        }
+
+        List<IdValue<HearingParticipant>> participants = new ArrayList<>();
+        for (ActualDayParty party : parties) {
+            boolean planned = party.getActualPartyId() != null && plannedPartyIds.contains(party.getActualPartyId());
+            participants.add(new IdValue<>(
+                String.valueOf(participants.size() + 1),
+                fromActualDayParty(party, planned, roleByPartyId)
+            ));
+        }
+        return participants;
+    }
+
+    private static HearingParticipant fromActualDayParty(
+        ActualDayParty party,
+        boolean planned,
+        Map<String, String> roleByPartyId
+    ) {
+        String partyRole = normalise(party.getPartyRole());
+        String role = toRole(partyRole);
+        String roleLabel = Optional.ofNullable(toRoleLabel(role)).orElse(partyRole);
+        Optional<ActualIndividualDetails> individual = Optional.ofNullable(party.getIndividualDetails());
+        String firstName = individual.map(ActualIndividualDetails::getFirstName).orElse(null);
+        String lastName = individual.map(ActualIndividualDetails::getLastName).orElse(null);
+
+        HearingParticipant.HearingParticipantBuilder participant = HearingParticipant.builder()
+            .partyId(party.getActualPartyId())
+            .firstName(firstName)
+            .lastName(lastName)
+            .role(role == null ? null : new DynamicList(new Value(role, roleLabel), List.of()))
+            .attendanceType(toAttendanceType(party.getPartyChannelSubType()))
+            .organisation(blankToNull(party.getActualOrganisationName()));
+
+        if (planned) {
+            return participant
+                .firstNameLabel(firstName)
+                .lastNameLabel(lastName)
+                .roleLabel(roleLabel)
+                .prefilled(YesOrNo.YES)
+                .build();
+        }
+
+        String representedRole = Optional.ofNullable(blankToNull(party.getRepresentedParty()))
+            .map(roleByPartyId::get)
+            .orElse(null);
+        return participant
+            .representedParty(representedRole == null ? null : toRoleList(representedRole))
+            .prefilled(YesOrNo.NO)
+            .build();
+    }
+
+    private static DynamicList toRoleList(String role) {
+        return new DynamicList(new Value(role, Optional.ofNullable(toRoleLabel(role)).orElse(role)), List.of());
     }
 
     private static boolean isOrganisation(Party party) {
@@ -154,7 +254,6 @@ public final class HearingParticipantsMapper {
         if (partyRole == null) {
             return null;
         }
-        // HMC's EntityRoleCode, with IA's older codes mapped to the ones used in ref data
         return switch (partyRole) {
             case "APPL" -> "APEL";
             case "LR" -> "LGRP";
@@ -176,7 +275,6 @@ public final class HearingParticipantsMapper {
     }
 
     private static DynamicList toAttendanceType(String partyChannelSubType) {
-        // preselects HMC's sub-channel (e.g. TELCVP); the case API adds the ref data list items and label
         return Optional.ofNullable(partyChannelSubType)
             .map(String::trim)
             .filter(code -> !code.isEmpty())
@@ -220,7 +318,6 @@ public final class HearingParticipantsMapper {
         String partyId,
         Map<String, String> partyIdByRole
     ) {
-        // only attendees added on the page choose who they represent; pre-filled ones come from HMC as is
         if (participant.getPrefilled() == YesOrNo.YES) {
             return null;
         }
@@ -231,7 +328,6 @@ public final class HearingParticipantsMapper {
     }
 
     private static String toHmcPartyRole(String role) {
-        // IA sends legal representatives to HMC with the LGRP role code
         return "LR".equals(role) ? "LGRP" : role;
     }
 

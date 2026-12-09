@@ -25,12 +25,20 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldD
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAPER_HEARING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PARTICIPANTS;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_END;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_START;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDING_JUDGE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.END_APPEAL;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.RECORD_ATTENDEES_AND_DURATION;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.PreSubmitCallbackStage.MID_EVENT;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,7 +57,13 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.PreSubmitC
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.callback.PreSubmitCallbackStage;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingGetResponse;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualDayParty;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualHearingDay;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualIndividualDetails;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActuals;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActualsData;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingOutcome;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PauseDateTime;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingPlanned;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PlannedHearingDay;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingParticipant;
@@ -412,6 +426,201 @@ class RecordAttendeesAndDurationMidEventHandlerTest {
     }
 
     @Test
+    void should_prefill_recorded_actuals_of_completed_hearing_for_editing() {
+        when(asylumCase.read(ATTENDING_JUDGE, String.class)).thenReturn(Optional.of("Judge Rinder"));
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(completedHearingActuals(
+            HearingOutcome.builder().hearingType("BFA1-SUB").hearingResult("ADJOURNED")
+                .hearingResultReasonType("judge-unwell").build(),
+            ActualHearingDay.builder()
+                .hearingDate("2023-01-21")
+                .hearingStartTime("2023-01-21T09:45:00")
+                .hearingEndTime("2023-01-21T12:15:00")
+                .pauseDateTimes(List.of(new PauseDateTime("2023-01-21T10:30:00", "2023-01-21T10:45:00")))
+                .build()
+        ));
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-SUB");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_RESULT, "ADJOURNED");
+        verify(asylumCase).write(
+            ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON,
+            new DynamicList(new Value("judge-unwell", "judge-unwell"), List.of())
+        );
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON, null);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_JUDGE, "Judge Rinder");
+        Value recordedDay = new Value(SECOND_PLANNED_START_TIME, "21 January 2023");
+        verify(asylumCase).write(
+            ATTENDEES_AND_DURATION_DATE_OF_HEARING,
+            new DynamicList(recordedDay, List.of(new Value(PLANNED_START_TIME, "20 January 2023"), recordedDay))
+        );
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED, YesOrNo.YES);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_START_TIME, "09:45");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_FINISH_TIME, "12:15");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED, YesOrNo.YES);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSE_START, "10:30");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSE_END, "10:45");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE, "");
+    }
+
+    @Test
+    void should_prefill_cancelled_hearing_day_that_was_not_required() {
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(completedHearingActuals(
+            HearingOutcome.builder().hearingType("BFA1-CMR").hearingResult("CANCELLED")
+                .hearingResultReasonType("withdrawn").build(),
+            ActualHearingDay.builder().hearingDate("2023-01-20").notRequired(true).build()
+        ));
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-CMR");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_RESULT, "CANCELLED");
+        verify(asylumCase).write(
+            ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON,
+            new DynamicList(new Value("withdrawn", "withdrawn"), List.of())
+        );
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON, null);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_JUDGE, "");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED, YesOrNo.NO);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_START_TIME, "");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_FINISH_TIME, "");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED, YesOrNo.NO);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSE_START, "");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PAUSE_END, "");
+    }
+
+    @Test
+    void should_read_recorded_times_with_time_zone_and_skip_unreadable_ones() {
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(completedHearingActuals(
+            HearingOutcome.builder().hearingResult("COMPLETED").build(),
+            ActualHearingDay.builder()
+                .hearingDate("2023-01-21T00:00:00")
+                .hearingStartTime("2023-01-21T09:05:00.000Z")
+                .hearingEndTime("not a time")
+                .build()
+        ));
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_RESULT, "COMPLETED");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON, null);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON, null);
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_START_TIME, "09:05");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_FINISH_TIME, "");
+    }
+
+    @Test
+    void should_prefill_outcome_when_no_recorded_day_matches_planned_days() {
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(completedHearingActuals(
+            HearingOutcome.builder().hearingType("BFA1-SUB").hearingResult("COMPLETED").build(),
+            ActualHearingDay.builder().hearingDate("2023-02-01").hearingStartTime("2023-02-01T09:00:00").build()
+        ));
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-SUB");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_START_TIME, "");
+        verify(asylumCase).write(
+            ATTENDEES_AND_DURATION_DATE_OF_HEARING,
+            new DynamicList(new Value("", ""), List.of(
+                new Value(PLANNED_START_TIME, "20 January 2023"),
+                new Value(SECOND_PLANNED_START_TIME, "21 January 2023")
+            ))
+        );
+        verify(asylumCase, never()).write(eq(ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED), any());
+        verify(asylumCase, never()).write(eq(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED), any());
+    }
+
+    @Test
+    void should_not_prefill_recorded_fields_when_hearing_has_no_actuals() {
+        when(asylumCase.read(ATTENDING_JUDGE, String.class)).thenReturn(Optional.of("Judge Rinder"));
+
+        handler.handle(MID_EVENT, callback);
+
+        BLANKED_FIELDS.forEach(field -> verify(asylumCase).write(field, ""));
+        List.of(
+            ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON,
+            ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON,
+            ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED,
+            ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED,
+            ATTENDEES_AND_DURATION_PAUSE_START,
+            ATTENDEES_AND_DURATION_PAUSE_END
+        ).forEach(field -> verify(asylumCase, never()).write(eq(field), any()));
+    }
+
+    @Test
+    void should_populate_recorded_attendees_of_completed_hearing_on_times_page() {
+        when(callback.getPageId()).thenReturn(TIMES_PAGE_ID);
+        when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_ID, String.class)).thenReturn(Optional.of(HEARING_ID));
+        Value selectedDay = new Value(SECOND_PLANNED_START_TIME, "21 January 2023");
+        when(asylumCase.read(ATTENDEES_AND_DURATION_DATE_OF_HEARING, DynamicList.class))
+            .thenReturn(Optional.of(new DynamicList(selectedDay, List.of(selectedDay))));
+        HearingActualsData actuals = completedHearingActuals(
+            HearingOutcome.builder().hearingResult("COMPLETED").build(),
+            ActualHearingDay.builder().hearingDate("2023-01-21").actualDayParties(List.of(
+                ActualDayParty.builder().actualPartyId("appellant-id").partyRole("APEL")
+                    .individualDetails(new ActualIndividualDetails("José", "González"))
+                    .partyChannelSubType("VIDTEAMS").didNotAttendFlag(false).build(),
+                ActualDayParty.builder().actualPartyId("interpreter-id").partyRole("INTP")
+                    .individualDetails(new ActualIndividualDetails("Ivan", "Petrov"))
+                    .actualOrganisationName("Language Line")
+                    .partyChannelSubType("TELCVP").representedParty("appellant-id").build(),
+                ActualDayParty.builder().actualPartyId("witness-id").partyRole("WITN")
+                    .individualDetails(new ActualIndividualDetails("Jenny", "Bat"))
+                    .partyChannelSubType("NA").didNotAttendFlag(true).representedParty("unknown-id").build()
+            )).build()
+        );
+        actuals.getHearingPlanned().getPlannedHearingDays().get(1)
+            .setParties(List.of(individual("appellant-id", "APEL", "INTER", "José", "González")));
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(actuals);
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PARTICIPANTS, List.of(
+            new IdValue<>("1", prefilled("appellant-id", "José", "González", "APEL", "Appellant", "VIDTEAMS", null)),
+            new IdValue<>("2", HearingParticipant.builder()
+                .partyId("interpreter-id")
+                .firstName("Ivan")
+                .lastName("Petrov")
+                .role(new DynamicList(new Value("INTP", "INTP"), List.of()))
+                .representedParty(new DynamicList(new Value("APEL", "Appellant"), List.of()))
+                .attendanceType(attendance("TELCVP"))
+                .organisation("Language Line")
+                .prefilled(YesOrNo.NO)
+                .build()),
+            new IdValue<>("3", HearingParticipant.builder()
+                .partyId("witness-id")
+                .firstName("Jenny")
+                .lastName("Bat")
+                .role(new DynamicList(new Value("WITN", "Witness"), List.of()))
+                .attendanceType(attendance("NA"))
+                .prefilled(YesOrNo.NO)
+                .build())
+        ));
+        verify(asylumCase).write(
+            ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE, HEARING_ID + "|" + SECOND_PLANNED_START_TIME);
+    }
+
+    @Test
+    void should_populate_planned_parties_when_no_attendees_recorded_for_selected_day() {
+        givenTimesPageForFirstHearingDay(List.of(individual("p1", "RESP", "INTER", "Ann", "Lee")));
+        HearingActualsData actuals = hearingActualsService.getHearingActuals(HEARING_ID);
+        actuals.setHearingActuals(HearingActuals.builder().actualHearingDays(Set.of(
+            ActualHearingDay.builder().hearingDate("2023-01-20").actualDayParties(List.of()).build(),
+            ActualHearingDay.builder().hearingDate("2023-01-21").actualDayParties(List.of(
+                ActualDayParty.builder().actualPartyId("other-day").partyRole("WITN").build()
+            )).build()
+        )).build());
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_PARTICIPANTS, List.of(
+            new IdValue<>("1", prefilled("p1", "Ann", "Lee", "RESP", "Respondent", "INTER", null))
+        ));
+    }
+
+    @Test
     void should_fail_to_handle_if_invalid_event() {
         when(callback.getEvent()).thenReturn(END_APPEAL);
 
@@ -487,6 +696,19 @@ class RecordAttendeesAndDurationMidEventHandlerTest {
     private static HearingActualsData hearingActuals(List<PlannedHearingDay> plannedHearingDays) {
         return HearingActualsData.builder()
             .hearingPlanned(HearingPlanned.builder().plannedHearingDays(plannedHearingDays).build())
+            .build();
+    }
+
+    private static HearingActualsData completedHearingActuals(HearingOutcome outcome, ActualHearingDay day) {
+        return HearingActualsData.builder()
+            .hearingPlanned(HearingPlanned.builder().plannedHearingDays(List.of(
+                PlannedHearingDay.builder().plannedStartTime(PLANNED_START_TIME).build(),
+                PlannedHearingDay.builder().plannedStartTime(SECOND_PLANNED_START_TIME).build()
+            )).build())
+            .hearingActuals(HearingActuals.builder()
+                .hearingOutcome(outcome)
+                .actualHearingDays(Set.of(day))
+                .build())
             .build();
     }
 
