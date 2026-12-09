@@ -550,6 +550,22 @@ class RecordAttendeesAndDurationMidEventHandlerTest {
     }
 
     @Test
+    void should_prefill_hearing_stage_with_planned_hearing_type_when_no_outcome_recorded() {
+        when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(HearingActualsData.builder()
+            .hearingPlanned(HearingPlanned.builder()
+                .plannedHearingType("BFA1-SUB")
+                .plannedHearingDays(List.of(
+                    PlannedHearingDay.builder().plannedStartTime(PLANNED_START_TIME).build()))
+                .build())
+            .build());
+
+        handler.handle(MID_EVENT, callback);
+
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-SUB");
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_RESULT, "");
+    }
+
+    @Test
     void should_populate_recorded_attendees_of_completed_hearing_on_times_page() {
         when(callback.getPageId()).thenReturn(TIMES_PAGE_ID);
         when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_ID, String.class)).thenReturn(Optional.of(HEARING_ID));

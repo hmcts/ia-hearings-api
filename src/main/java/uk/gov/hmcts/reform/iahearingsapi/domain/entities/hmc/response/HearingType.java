@@ -27,7 +27,7 @@ public enum HearingType {
 
     public static Optional<HearingType> from(String value) {
         return stream(values())
-                .filter(v -> Objects.equals(v.label, value))
+                .filter(v -> Objects.equals(v.label, value) || Objects.equals(v.hmcValue, value))
                 .findFirst();
     }
 }

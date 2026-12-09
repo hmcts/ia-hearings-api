@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.ActualHear
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActuals;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingActualsData;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingOutcome;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingPlanned;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingResult;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PauseDateTime;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PlannedHearingDay;
@@ -181,7 +182,13 @@ public class RecordAttendeesAndDurationMidEventHandler implements PreSubmitCallb
         String result = outcome.map(HearingOutcome::getHearingResult).map(String::trim).orElse("");
         asylumCase.write(
             ATTENDEES_AND_DURATION_HEARING_STAGE,
-            outcome.map(HearingOutcome::getHearingType).map(String::trim).orElse("")
+            outcome.map(HearingOutcome::getHearingType)
+                .map(String::trim)
+                .filter(type -> !type.isEmpty())
+                .or(() -> Optional.ofNullable(hearingActuals.getHearingPlanned())
+                    .map(HearingPlanned::getPlannedHearingType)
+                    .map(String::trim))
+                .orElse("")
         );
         asylumCase.write(ATTENDEES_AND_DURATION_HEARING_RESULT, result);
         asylumCase.write(
