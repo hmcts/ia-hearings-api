@@ -17,10 +17,9 @@ public class BailStrategicCaseFlag {
     public static final String ROLE_ON_CASE_APPLICANT = "Applicant";
     public static final String ROLE_ON_CASE_FCS = "FCS";
 
-    String partyName;
-    String roleOnCase;
-    @JsonProperty("details")
-    List<CaseFlagDetail> details;
+    @JsonProperty("partyName") String partyName;
+    @JsonProperty("roleOnCase") String roleOnCase;
+    @JsonProperty("details") List<CaseFlagDetail> details;
 
     public BailStrategicCaseFlag(String partyName, String roleOnCase, List<CaseFlagDetail> details) {
         this.partyName = partyName;
