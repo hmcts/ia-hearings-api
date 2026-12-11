@@ -60,7 +60,7 @@ class RecordTheDecisionHearingsPreparerTest {
     }
 
     @Test
-    void should_list_hearings_of_any_type_awaiting_actuals() {
+    void should_list_hearings_of_any_type_awaiting_actuals_or_completed() {
         when(hearingsGetResponse.getCaseHearings()).thenReturn(List.of(
             hearing("1", HearingType.BAIL, HmcStatus.AWAITING_ACTUALS),
             hearing("2", HearingType.BAIL, HmcStatus.LISTED),
@@ -71,12 +71,14 @@ class RecordTheDecisionHearingsPreparerTest {
         preparer.handle(ABOUT_TO_START, callback);
 
         DynamicList hearings = bailCase.read(ATTENDEES_AND_DURATION_HEARING, DynamicList.class).orElseThrow();
-        assertEquals(2, hearings.getListItems().size());
+        assertEquals(3, hearings.getListItems().size());
         assertEquals("1", hearings.getListItems().get(0).getCode());
         assertTrue(hearings.getListItems().get(0).getLabel().startsWith("Bail (Awaiting hearing details) - "));
         assertEquals("3", hearings.getListItems().get(1).getCode());
         assertTrue(hearings.getListItems().get(1).getLabel()
             .startsWith("Substantive (Awaiting hearing details) - "));
+        assertEquals("4", hearings.getListItems().get(2).getCode());
+        assertTrue(hearings.getListItems().get(2).getLabel().startsWith("Bail (Completed) - "));
     }
 
     @Test

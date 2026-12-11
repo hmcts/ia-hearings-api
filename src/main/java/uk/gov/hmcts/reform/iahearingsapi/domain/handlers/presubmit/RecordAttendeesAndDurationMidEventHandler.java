@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingAct
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PlannedHearingDay;
 import uk.gov.hmcts.reform.iahearingsapi.domain.handlers.PreSubmitCallbackHandler;
 import uk.gov.hmcts.reform.iahearingsapi.domain.mappers.HearingParticipantsMapper;
+import uk.gov.hmcts.reform.iahearingsapi.domain.mappers.RecordedHearingActuals;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.hmc.HearingDetails;
@@ -45,6 +46,13 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldD
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAPER_HEARING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PARTICIPANTS;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_END;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_START;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ATTENDING_JUDGE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.Event.RECORD_ATTENDEES_AND_DURATION;
 
 @Component
@@ -128,18 +136,12 @@ public class RecordAttendeesAndDurationMidEventHandler implements PreSubmitCallb
                         .map(channelStr -> HearingChannel.valueOf(channelStr).getLabel())
                         .collect(Collectors.joining(", "))
                 );
-                asylumCase.write(ATTENDEES_AND_DURATION_HEARING_STAGE, "");
-                asylumCase.write(ATTENDEES_AND_DURATION_HEARING_RESULT, "");
-                asylumCase.write(ATTENDEES_AND_DURATION_HEARING_JUDGE, "");
-
                 List<Value> hearingDateValues = hearingActuals.getHearingPlanned().getPlannedHearingDays().stream()
                         .map(d -> new Value(d.getPlannedStartTime(), toDateLabel(d.getPlannedStartTime())))
                         .collect(Collectors.toList());
-                DynamicList hearingDatesList = new DynamicList(new Value("", ""), hearingDateValues);
-                asylumCase.write(ATTENDEES_AND_DURATION_DATE_OF_HEARING, hearingDatesList);
 
-                asylumCase.write(ATTENDEES_AND_DURATION_START_TIME, "");
-                asylumCase.write(ATTENDEES_AND_DURATION_FINISH_TIME, "");
+                writeRecordedActuals(asylumCase, hearingId, hearingActuals, hearingDateValues);
+
                 asylumCase.write(ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE, "");
             }
         } else if (Objects.equals(pageId, TIMES_PAGE_ID)) {
@@ -149,6 +151,39 @@ public class RecordAttendeesAndDurationMidEventHandler implements PreSubmitCallb
         }
 
         return new PreSubmitCallbackResponse<>(asylumCase);
+    }
+
+    private void writeRecordedActuals(
+        AsylumCase asylumCase,
+        String hearingId,
+        HearingActualsData hearingActuals,
+        List<Value> hearingDateValues
+    ) {
+        RecordedHearingActuals recorded = RecordedHearingActuals.from(hearingActuals, hearingDateValues);
+        log.info("Hearing {} {}", hearingId, recorded.isRecorded()
+            ? "has recorded actuals, pre-filling them for editing"
+            : "has no recorded actuals");
+
+        asylumCase.write(ATTENDEES_AND_DURATION_HEARING_STAGE, recorded.stage());
+        asylumCase.write(ATTENDEES_AND_DURATION_HEARING_RESULT, recorded.result());
+        asylumCase.write(
+            ATTENDEES_AND_DURATION_HEARING_JUDGE,
+            recorded.isRecorded() ? asylumCase.read(ATTENDING_JUDGE, String.class).orElse("") : ""
+        );
+        if (recorded.isRecorded()) {
+            asylumCase.write(ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON, recorded.partHeardReason());
+            asylumCase.write(ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON, recorded.cancellationReason());
+        }
+        asylumCase.write(
+            ATTENDEES_AND_DURATION_DATE_OF_HEARING, new DynamicList(recorded.dateOfHearing(), hearingDateValues));
+        asylumCase.write(ATTENDEES_AND_DURATION_START_TIME, recorded.startTime());
+        asylumCase.write(ATTENDEES_AND_DURATION_FINISH_TIME, recorded.finishTime());
+        if (recorded.hasRecordedDay()) {
+            asylumCase.write(ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED, recorded.hearingDayRequired());
+            asylumCase.write(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED, recorded.pausedTimeRequired());
+            asylumCase.write(ATTENDEES_AND_DURATION_PAUSE_START, recorded.pauseStart());
+            asylumCase.write(ATTENDEES_AND_DURATION_PAUSE_END, recorded.pauseEnd());
+        }
     }
 
     private void populateParticipants(CaseDetails<AsylumCase> caseDetails, String hearingId) {

@@ -102,15 +102,12 @@ public class RecordAttendeesAndDurationRequestHandler implements PreSubmitCallba
                 hearingDateTime.isEmpty() ? "" : LocalDateTime.parse(hearingDateTime).toLocalDate().toString();
             hearingOutcome.setHearingResultDate(hearingDate);
 
+            String hearingId = hearingIdOpt.get();
             String hearingTypeStr = asylumCase.read(ATTENDEES_AND_DURATION_HEARING_STAGE, String.class).orElse("");
             log.info("hearingTypeStr is {}", hearingTypeStr);
-            if (HearingType.from(hearingTypeStr).isPresent()) {
-                log.info("hearingTypeStr is {}", HearingType.from(hearingTypeStr).get());
-                hearingOutcome.setHearingType(HearingType.from(hearingTypeStr).get().getHmcValue());
-            } else {
-                log.info("hearingTypeStr is {}", "None");
-                hearingOutcome.setHearingType("None");
-            }
+            Optional<HearingType> hearingType = resolveHearingType(hearingTypeStr, hearingId);
+            hearingType.ifPresent(type -> asylumCase.write(ATTENDEES_AND_DURATION_HEARING_STAGE, type.getHmcValue()));
+            hearingOutcome.setHearingType(hearingType.map(HearingType::getHmcValue).orElse("None"));
             String hearingResultStr = asylumCase.read(ATTENDEES_AND_DURATION_HEARING_RESULT, String.class).orElse("");
             log.info("hearingResultStr is {}", hearingResultStr);
             if (HearingResult.from(hearingResultStr).isPresent()) {
@@ -169,7 +166,6 @@ public class RecordAttendeesAndDurationRequestHandler implements PreSubmitCallba
             Set<ActualHearingDay> actualHearingDays = new HashSet<>();
             actualHearingDays.add(actualHearingDay);
 
-            String hearingId = hearingIdOpt.get();
             hearingActuals.setActualHearingDays(actualHearingDays);
 
             log.info("Updating hearing actuals {} for hearing id {}", hearingActuals, hearingId);
@@ -178,7 +174,6 @@ public class RecordAttendeesAndDurationRequestHandler implements PreSubmitCallba
             hearingActualsService.completeHearingActuals(hearingId);
             log.info("Completed hearing actuals for hearing id {}", hearingId);
 
-            Optional<HearingType> hearingType = resolveHearingType(hearingTypeStr, hearingId);
             if (hearingType.isPresent()) {
                 writeHearingDetails(asylumCase, hearingDayRequired, hearingType.get());
             } else {

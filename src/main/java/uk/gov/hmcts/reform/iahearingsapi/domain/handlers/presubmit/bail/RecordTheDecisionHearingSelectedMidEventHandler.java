@@ -3,12 +3,23 @@ package uk.gov.hmcts.reform.iahearingsapi.domain.handlers.presubmit.bail;
 import static java.util.Objects.requireNonNull;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_CASE_REFERENCE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_DATE_OF_HEARING;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_FINISH_TIME;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_DATE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_DATE_DISPLAY;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_METHODS;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_RESULT;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_HEARING_STAGE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_PAPER_HEARING;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_END;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_PAUSE_START;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.ATTENDEES_AND_DURATION_START_TIME;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.utils.HearingsUtils.convertFromUTC;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.utils.HearingsUtils.convertToLocalStringFormat;
 
@@ -36,6 +47,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingAct
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.HearingPlanned;
 import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PlannedHearingDay;
 import uk.gov.hmcts.reform.iahearingsapi.domain.handlers.PreSubmitCallbackHandler;
+import uk.gov.hmcts.reform.iahearingsapi.domain.mappers.RecordedHearingActuals;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 
@@ -88,7 +100,12 @@ public class RecordTheDecisionHearingSelectedMidEventHandler implements PreSubmi
         List<String> hearingChannels = Optional
             .ofNullable(hearingService.getHearing(hearingId).getHearingDetails().getHearingChannels())
             .orElse(List.of());
-        List<PlannedHearingDay> plannedHearingDays = plannedHearingDays(hearingId);
+        HearingActualsData hearingActuals = hearingActualsService.getHearingActuals(hearingId);
+        List<PlannedHearingDay> plannedHearingDays = plannedHearingDays(hearingActuals);
+
+        final boolean hearingChanged = !bailCase.read(ATTENDEES_AND_DURATION_HEARING_ID, String.class)
+            .map(hearingId::equals)
+            .orElse(false);
         String hearingDate = plannedHearingDays.stream()
             .findFirst()
             .map(PlannedHearingDay::getPlannedStartTime)
@@ -106,30 +123,61 @@ public class RecordTheDecisionHearingSelectedMidEventHandler implements PreSubmi
             ATTENDEES_AND_DURATION_HEARING_METHODS,
             hearingChannels.stream().map(this::toChannelLabel).collect(Collectors.joining(", "))
         );
-        bailCase.write(ATTENDEES_AND_DURATION_DATE_OF_HEARING, toHearingDates(bailCase, plannedHearingDays));
+        List<Value> hearingDates = toHearingDates(plannedHearingDays);
+        if (hearingChanged && hearingActuals != null) {
+            writeRecordedActuals(bailCase, hearingId, hearingActuals, hearingDates);
+        } else {
+            bailCase.write(ATTENDEES_AND_DURATION_DATE_OF_HEARING, keepSelectedDate(bailCase, hearingDates));
+        }
 
         return new PreSubmitCallbackResponse<>(bailCase);
     }
 
-    private List<PlannedHearingDay> plannedHearingDays(String hearingId) {
-        return Optional.ofNullable(hearingActualsService.getHearingActuals(hearingId))
+    private static List<PlannedHearingDay> plannedHearingDays(HearingActualsData hearingActuals) {
+        return Optional.ofNullable(hearingActuals)
             .map(HearingActualsData::getHearingPlanned)
             .map(HearingPlanned::getPlannedHearingDays)
             .orElse(List.of());
     }
 
-    private DynamicList toHearingDates(BailCase bailCase, List<PlannedHearingDay> plannedHearingDays) {
-        List<Value> hearingDates = plannedHearingDays.stream()
+    private List<Value> toHearingDates(List<PlannedHearingDay> plannedHearingDays) {
+        return plannedHearingDays.stream()
             .map(day -> new Value(day.getPlannedStartTime(), toDateLabel(day.getPlannedStartTime())))
             .toList();
+    }
 
-        // keeps the day already chosen when the user comes back to this page for the same hearing
+    private static DynamicList keepSelectedDate(BailCase bailCase, List<Value> hearingDates) {
         Value selected = bailCase.read(ATTENDEES_AND_DURATION_DATE_OF_HEARING, DynamicList.class)
             .map(DynamicList::getValue)
             .filter(hearingDates::contains)
             .orElse(new Value("", ""));
 
         return new DynamicList(selected, hearingDates);
+    }
+
+    private static void writeRecordedActuals(
+        BailCase bailCase,
+        String hearingId,
+        HearingActualsData hearingActuals,
+        List<Value> hearingDates
+    ) {
+        RecordedHearingActuals recorded = RecordedHearingActuals.from(hearingActuals, hearingDates);
+        log.info("Hearing {} {}", hearingId, recorded.isRecorded()
+            ? "has recorded actuals, pre-filling them for editing"
+            : "has no recorded actuals");
+
+        bailCase.write(ATTENDEES_AND_DURATION_HEARING_STAGE, recorded.stage());
+        bailCase.write(ATTENDEES_AND_DURATION_HEARING_RESULT, recorded.result());
+        bailCase.write(ATTENDEES_AND_DURATION_HEARING_PART_HEARD_REASON, recorded.partHeardReason());
+        bailCase.write(ATTENDEES_AND_DURATION_HEARING_CANCELLATION_REASON, recorded.cancellationReason());
+        bailCase.write(ATTENDEES_AND_DURATION_DATE_OF_HEARING, new DynamicList(recorded.dateOfHearing(), hearingDates));
+        bailCase.write(ATTENDEES_AND_DURATION_HEARING_DAY_REQUIRED, recorded.hearingDayRequired());
+        bailCase.write(ATTENDEES_AND_DURATION_START_TIME, recorded.startTime());
+        bailCase.write(ATTENDEES_AND_DURATION_FINISH_TIME, recorded.finishTime());
+        bailCase.write(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED, recorded.pausedTimeRequired());
+        bailCase.write(ATTENDEES_AND_DURATION_PAUSE_START, recorded.pauseStart());
+        bailCase.write(ATTENDEES_AND_DURATION_PAUSE_END, recorded.pauseEnd());
+        bailCase.write(ATTENDEES_AND_DURATION_PARTICIPANTS_SOURCE, "");
     }
 
     private String toChannelLabel(String channel) {

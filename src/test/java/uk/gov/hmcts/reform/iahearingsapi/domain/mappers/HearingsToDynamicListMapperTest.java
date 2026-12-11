@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.AWAITING_ACTUALS;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.AWAITING_LISTING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.CANCELLATION_SUBMITTED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.COMPLETED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.LISTED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.UPDATE_REQUESTED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.UPDATE_SUBMITTED;
@@ -161,4 +162,27 @@ class HearingsToDynamicListMapperTest {
         );
     }
 
+    @Test
+    void should_map_completed_hearings_only_when_asked_for() {
+
+        List<CaseHearing> caseHearings = List.of(
+            CaseHearing.builder()
+                .hearingRequestId("1")
+                .hearingType("BFA1-SUB")
+                .hearingDaySchedule(List.of(HearingDaySchedule.builder()
+                                                .hearingStartDateTime(LocalDateTime.of(2023, 1, 21, 0, 0))
+                                                .build()))
+                .hmcStatus(COMPLETED)
+                .build()
+        );
+
+        HearingsGetResponse hearingsGetResponse = new HearingsGetResponse()
+            .toBuilder().caseHearings(caseHearings).build();
+
+        assertEquals(
+            List.of(new Value("1", "Substantive (Completed) - 21 January 2023")),
+            HearingsToDynamicListMapper.map(hearingsGetResponse, Set.of(COMPLETED)).getListItems()
+        );
+        assertTrue(HearingsToDynamicListMapper.map(hearingsGetResponse).getListItems().isEmpty());
+    }
 }
