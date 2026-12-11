@@ -371,6 +371,30 @@ class RecordAttendeesAndDurationRequestHandlerTest {
     }
 
     @Test
+    void should_accept_hmc_hearing_type_code_as_hearing_stage_and_write_it_back() {
+        when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_STAGE, String.class))
+            .thenReturn(Optional.of("BFA1-SUB"));
+
+        handler.handle(ABOUT_TO_SUBMIT, callback);
+
+        verify(hearingActualsService).updateHearingActuals(requestCaptor.capture(), eq(HEARING_ID));
+        assertEquals("BFA1-SUB", requestCaptor.getValue().getHearingOutcome().getHearingType());
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-SUB");
+    }
+
+    @Test
+    void should_use_and_write_planned_hearing_type_as_hearing_stage_when_stage_is_missing() {
+        when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_STAGE, String.class)).thenReturn(Optional.empty());
+        givenPlannedHearingType("BFA1-CMR");
+
+        handler.handle(ABOUT_TO_SUBMIT, callback);
+
+        verify(hearingActualsService).updateHearingActuals(requestCaptor.capture(), eq(HEARING_ID));
+        assertEquals("BFA1-CMR", requestCaptor.getValue().getHearingOutcome().getHearingType());
+        verify(asylumCase).write(ATTENDEES_AND_DURATION_HEARING_STAGE, "BFA1-CMR");
+    }
+
+    @Test
     void should_set_hearing_type_to_none_and_leave_result_null_when_stage_and_result_are_missing() {
         when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_STAGE, String.class)).thenReturn(Optional.empty());
         when(asylumCase.read(ATTENDEES_AND_DURATION_HEARING_RESULT, String.class)).thenReturn(Optional.empty());
