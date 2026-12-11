@@ -20,9 +20,6 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.handlers.PreSubmitCallbackHandle
 import uk.gov.hmcts.reform.iahearingsapi.domain.mappers.HearingsToDynamicListMapper;
 import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 
-/**
- * Lists the bail hearings HMC is awaiting actuals for, so the hearing details can be recorded with the decision.
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -55,8 +52,7 @@ public class RecordTheDecisionHearingsPreparer implements PreSubmitCallbackHandl
             ATTENDEES_AND_DURATION_HEARING,
             HearingsToDynamicListMapper.map(
                 hearings,
-                Set.of(HmcStatus.AWAITING_ACTUALS),
-                // a Bail case's hearing can be requested with any hearing type, e.g. Substantive
+                Set.of(HmcStatus.AWAITING_ACTUALS, HmcStatus.COMPLETED),
                 EnumSet.allOf(HearingType.class)
             )
         );
