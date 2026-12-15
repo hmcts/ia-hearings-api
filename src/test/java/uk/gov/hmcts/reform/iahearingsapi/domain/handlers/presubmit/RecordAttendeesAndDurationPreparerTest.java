@@ -68,6 +68,12 @@ class RecordAttendeesAndDurationPreparerTest {
     private CaseHearing completedHearing;
     @Mock
     private CaseHearing completedCostsHearing;
+    @Mock
+    private CaseHearing cancelledCmrHearing;
+    @Mock
+    private CaseHearing adjournedHearing;
+    @Mock
+    private CaseHearing adjournedCostsHearing;
 
     private RecordAttendeesAndDurationPreparer preparer;
 
@@ -82,7 +88,7 @@ class RecordAttendeesAndDurationPreparerTest {
     }
 
     @Test
-    void should_write_only_substantive_and_cmr_hearings_awaiting_hearing_details_or_completed() {
+    void should_write_only_substantive_and_cmr_hearings_awaiting_hearing_details_completed_cancelled_or_adjourned() {
         mockHearing(substantiveHearing, "1", HearingType.SUBSTANTIVE.getKey(), "Substantive",
             HmcStatus.AWAITING_ACTUALS);
         mockHearing(listedHearing, "2", HearingType.SUBSTANTIVE.getKey(), "Substantive",
@@ -99,9 +105,15 @@ class RecordAttendeesAndDurationPreparerTest {
             HmcStatus.COMPLETED);
         mockHearing(completedCostsHearing, "8", HearingType.COSTS.getKey(), "Costs",
             HmcStatus.COMPLETED);
+        mockHearing(cancelledCmrHearing, "9", HearingType.CASE_MANAGEMENT_REVIEW.getKey(), "Case Management Review",
+            HmcStatus.CANCELLED);
+        mockHearing(adjournedHearing, "10", HearingType.SUBSTANTIVE.getKey(), "Substantive",
+            HmcStatus.ADJOURNED);
+        mockHearing(adjournedCostsHearing, "11", HearingType.COSTS.getKey(), "Costs",
+            HmcStatus.ADJOURNED);
         when(hearingsGetResponse.getCaseHearings()).thenReturn(List.of(
             substantiveHearing, listedHearing, cancelledHearing, costsHearing, cmrHearing, listedCmrHearing,
-            completedHearing, completedCostsHearing));
+            completedHearing, completedCostsHearing, cancelledCmrHearing, adjournedHearing, adjournedCostsHearing));
         when(hearingService.getHearings(CASE_ID)).thenReturn(hearingsGetResponse);
 
         PreSubmitCallbackResponse<AsylumCase> callbackResponse = preparer.handle(ABOUT_TO_START, callback);
@@ -113,7 +125,7 @@ class RecordAttendeesAndDurationPreparerTest {
         ArgumentCaptor<DynamicList> captor = ArgumentCaptor.forClass(DynamicList.class);
         verify(asylumCase).write(eq(ATTENDEES_AND_DURATION_HEARING), captor.capture());
         DynamicList result = captor.getValue();
-        assertEquals(3, result.getListItems().size());
+        assertEquals(5, result.getListItems().size());
         assertEquals("1", result.getListItems().get(0).getCode());
         assertEquals("Substantive (Awaiting hearing details) - 20 January 2023",
             result.getListItems().get(0).getLabel());
@@ -123,6 +135,12 @@ class RecordAttendeesAndDurationPreparerTest {
         assertEquals("7", result.getListItems().get(2).getCode());
         assertEquals("Substantive (Completed) - 20 January 2023",
             result.getListItems().get(2).getLabel());
+        assertEquals("9", result.getListItems().get(3).getCode());
+        assertEquals("Case Management Review (Cancelled) - 20 January 2023",
+            result.getListItems().get(3).getLabel());
+        assertEquals("10", result.getListItems().get(4).getCode());
+        assertEquals("Substantive (Adjourned) - 20 January 2023",
+            result.getListItems().get(4).getLabel());
     }
 
     @Test

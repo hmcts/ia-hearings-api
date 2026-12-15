@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.iahearingsapi.domain.mappers;
 
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.ADJOURNED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.CANCELLED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.COMPLETED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.utils.HearingsUtils.convertFromUTC;
 
@@ -21,7 +23,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.utils.HearingsUtils;
 public class HearingsToDynamicListMapper {
 
     public static DynamicList map(HearingsGetResponse hearings) {
-        return map(hearings, EnumSet.complementOf(EnumSet.of(COMPLETED)));
+        return map(hearings, EnumSet.complementOf(EnumSet.of(COMPLETED, CANCELLED, ADJOURNED)));
     }
 
     public static DynamicList map(HearingsGetResponse hearings, Set<HmcStatus> statuses) {
@@ -55,7 +57,7 @@ public class HearingsToDynamicListMapper {
             case AWAITING_LISTING ->
                 caseHearing.getHearingTypeDescription()
                     + " (Waiting to be listed)";
-            case LISTED, AWAITING_ACTUALS, COMPLETED ->
+            case LISTED, AWAITING_ACTUALS, COMPLETED, CANCELLED, ADJOURNED ->
                 getListedAndAwaitingHearingDetailsDescription(caseHearing);
             case UPDATE_SUBMITTED ->
                 caseHearing.getHearingTypeDescription()
@@ -82,6 +84,8 @@ public class HearingsToDynamicListMapper {
         return switch (hmcStatus) {
             case AWAITING_ACTUALS -> " (Awaiting hearing details)";
             case COMPLETED -> " (Completed)";
+            case CANCELLED -> " (Cancelled)";
+            case ADJOURNED -> " (Adjourned)";
             default -> " (Listed)";
         };
     }

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.AWAITING_ACTUALS;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.AWAITING_LISTING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.CANCELLATION_SUBMITTED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.ADJOURNED;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.CANCELLED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.COMPLETED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.LISTED;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus.UPDATE_REQUESTED;
@@ -182,6 +184,46 @@ class HearingsToDynamicListMapperTest {
         assertEquals(
             List.of(new Value("1", "Substantive (Completed) - 21 January 2023")),
             HearingsToDynamicListMapper.map(hearingsGetResponse, Set.of(COMPLETED)).getListItems()
+        );
+        assertTrue(HearingsToDynamicListMapper.map(hearingsGetResponse).getListItems().isEmpty());
+    }
+
+    @Test
+    void should_map_cancelled_and_adjourned_hearings_only_when_asked_for() {
+
+        List<CaseHearing> caseHearings = List.of(
+            CaseHearing.builder()
+                .hearingRequestId("1")
+                .hearingType("BFA1-SUB")
+                .hearingDaySchedule(List.of(HearingDaySchedule.builder()
+                                                .hearingStartDateTime(LocalDateTime.of(2023, 1, 21, 0, 0))
+                                                .build()))
+                .hmcStatus(CANCELLED)
+                .build(),
+            CaseHearing.builder()
+                .hearingRequestId("2")
+                .hearingType("BFA1-SUB")
+                .hearingDaySchedule(List.of(HearingDaySchedule.builder()
+                                                .hearingStartDateTime(LocalDateTime.of(2023, 1, 22, 0, 0))
+                                                .build()))
+                .hmcStatus(ADJOURNED)
+                .build(),
+            CaseHearing.builder()
+                .hearingRequestId("3")
+                .hearingType("BFA1-SUB")
+                .hmcStatus(CANCELLED)
+                .build()
+        );
+
+        HearingsGetResponse hearingsGetResponse = new HearingsGetResponse()
+            .toBuilder().caseHearings(caseHearings).build();
+
+        assertEquals(
+            List.of(
+                new Value("1", "Substantive (Cancelled) - 21 January 2023"),
+                new Value("2", "Substantive (Adjourned) - 22 January 2023")
+            ),
+            HearingsToDynamicListMapper.map(hearingsGetResponse, Set.of(CANCELLED, ADJOURNED)).getListItems()
         );
         assertTrue(HearingsToDynamicListMapper.map(hearingsGetResponse).getListItems().isEmpty());
     }
