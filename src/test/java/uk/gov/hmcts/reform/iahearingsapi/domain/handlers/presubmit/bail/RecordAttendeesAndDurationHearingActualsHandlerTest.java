@@ -61,7 +61,7 @@ import uk.gov.hmcts.reform.iahearingsapi.infrastructure.exception.HmcException;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class RecordTheDecisionHearingActualsHandlerTest {
+class RecordAttendeesAndDurationHearingActualsHandlerTest {
 
     private static final String HEARING_ID = "2000001";
 
@@ -73,7 +73,7 @@ class RecordTheDecisionHearingActualsHandlerTest {
     private HearingActualsService hearingActualsService;
 
     private final BailCase bailCase = new BailCase();
-    private RecordTheDecisionHearingActualsHandler handler;
+    private RecordAttendeesAndDurationHearingActualsHandler handler;
 
     @BeforeEach
     void setUp() {
@@ -91,7 +91,7 @@ class RecordTheDecisionHearingActualsHandlerTest {
         bailCase.write(ATTENDEES_AND_DURATION_FINISH_TIME, "12");
         bailCase.write(ATTENDEES_AND_DURATION_PAUSED_TIME_REQUIRED, YesOrNo.NO);
 
-        handler = new RecordTheDecisionHearingActualsHandler(hearingActualsService);
+        handler = new RecordAttendeesAndDurationHearingActualsHandler(hearingActualsService);
     }
 
     @Test

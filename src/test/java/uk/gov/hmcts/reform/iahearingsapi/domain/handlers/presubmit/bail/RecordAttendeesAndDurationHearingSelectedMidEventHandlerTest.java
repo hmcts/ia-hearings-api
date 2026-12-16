@@ -58,7 +58,7 @@ import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.hmc.Hearin
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class RecordTheDecisionHearingSelectedMidEventHandlerTest {
+class RecordAttendeesAndDurationHearingSelectedMidEventHandlerTest {
 
     private static final long CASE_ID = 1234L;
     private static final String HEARING_ID = "2000001";
@@ -80,7 +80,7 @@ class RecordTheDecisionHearingSelectedMidEventHandlerTest {
     private HearingDetails hearingDetails;
 
     private final BailCase bailCase = new BailCase();
-    private RecordTheDecisionHearingSelectedMidEventHandler handler;
+    private RecordAttendeesAndDurationHearingSelectedMidEventHandler handler;
 
     @BeforeEach
     void setUp() {
@@ -96,7 +96,7 @@ class RecordTheDecisionHearingSelectedMidEventHandlerTest {
 
         bailCase.write(ATTENDEES_AND_DURATION_HEARING, selected(HEARING_ID));
 
-        handler = new RecordTheDecisionHearingSelectedMidEventHandler(hearingService, hearingActualsService);
+        handler = new RecordAttendeesAndDurationHearingSelectedMidEventHandler(hearingService, hearingActualsService);
     }
 
     @Test

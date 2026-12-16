@@ -41,7 +41,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class RecordTheDecisionParticipantsMidEventHandlerTest {
+class RecordAttendeesAndDurationParticipantsMidEventHandlerTest {
 
     private static final String HEARING_ID = "2000001";
     private static final String FIRST_DAY = "2026-11-03T10:00:00";
@@ -55,20 +55,20 @@ class RecordTheDecisionParticipantsMidEventHandlerTest {
     private HearingActualsService hearingActualsService;
 
     private final BailCase bailCase = new BailCase();
-    private RecordTheDecisionParticipantsMidEventHandler handler;
+    private RecordAttendeesAndDurationParticipantsMidEventHandler handler;
 
     @BeforeEach
     void setUp() {
         when(callback.getCaseDetails()).thenReturn(caseDetails);
         when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
-        when(callback.getPageId()).thenReturn(RecordTheDecisionParticipantsMidEventHandler.TIMES_PAGE_ID);
+        when(callback.getPageId()).thenReturn(RecordAttendeesAndDurationParticipantsMidEventHandler.TIMES_PAGE_ID);
         when(caseDetails.getCaseData()).thenReturn(bailCase);
         when(hearingActualsService.getHearingActuals(HEARING_ID)).thenReturn(actuals());
 
         bailCase.write(ATTENDEES_AND_DURATION_HEARING_ID, HEARING_ID);
         bailCase.write(ATTENDEES_AND_DURATION_DATE_OF_HEARING, selected(SECOND_DAY));
 
-        handler = new RecordTheDecisionParticipantsMidEventHandler(hearingActualsService);
+        handler = new RecordAttendeesAndDurationParticipantsMidEventHandler(hearingActualsService);
     }
 
     @Test
@@ -139,7 +139,7 @@ class RecordTheDecisionParticipantsMidEventHandlerTest {
         when(callback.getPageId()).thenReturn("selectHearingRecordAttendeesAndDuration");
         assertFalse(handler.canHandle(MID_EVENT, callback));
 
-        when(callback.getPageId()).thenReturn(RecordTheDecisionParticipantsMidEventHandler.TIMES_PAGE_ID);
+        when(callback.getPageId()).thenReturn(RecordAttendeesAndDurationParticipantsMidEventHandler.TIMES_PAGE_ID);
         when(callback.getEvent()).thenReturn(Event.LIST_CASE);
         assertFalse(handler.canHandle(MID_EVENT, callback));
 

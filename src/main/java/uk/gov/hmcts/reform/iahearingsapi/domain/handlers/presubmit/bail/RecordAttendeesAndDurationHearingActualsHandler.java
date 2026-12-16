@@ -54,7 +54,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class RecordTheDecisionHearingActualsHandler implements PreSubmitCallbackHandler<BailCase> {
+public class RecordAttendeesAndDurationHearingActualsHandler implements PreSubmitCallbackHandler<BailCase> {
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     private static final DateTimeFormatter HOURS_AND_MINUTES_FORMATTER = DateTimeFormatter.ofPattern("H:mm");

@@ -57,7 +57,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class RecordTheDecisionHearingSelectedMidEventHandler implements PreSubmitCallbackHandler<BailCase> {
+public class RecordAttendeesAndDurationHearingSelectedMidEventHandler implements PreSubmitCallbackHandler<BailCase> {
 
     static final String SELECT_HEARING_PAGE_ID = "selectHearingRecordAttendeesAndDuration";
     private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =

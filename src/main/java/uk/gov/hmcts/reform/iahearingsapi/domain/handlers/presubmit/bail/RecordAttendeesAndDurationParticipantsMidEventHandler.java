@@ -26,7 +26,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingActualsService;
  */
 @Component
 @RequiredArgsConstructor
-public class RecordTheDecisionParticipantsMidEventHandler implements PreSubmitCallbackHandler<BailCase> {
+public class RecordAttendeesAndDurationParticipantsMidEventHandler implements PreSubmitCallbackHandler<BailCase> {
 
     static final String TIMES_PAGE_ID = "timesRecordAttendeesAndDuration";
 

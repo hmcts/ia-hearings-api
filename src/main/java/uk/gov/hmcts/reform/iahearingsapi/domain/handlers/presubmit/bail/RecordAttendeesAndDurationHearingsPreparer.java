@@ -23,7 +23,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class RecordTheDecisionHearingsPreparer implements PreSubmitCallbackHandler<BailCase> {
+public class RecordAttendeesAndDurationHearingsPreparer implements PreSubmitCallbackHandler<BailCase> {
 
     private final HearingService hearingService;
 
@@ -52,7 +52,7 @@ public class RecordTheDecisionHearingsPreparer implements PreSubmitCallbackHandl
             ATTENDEES_AND_DURATION_HEARING,
             HearingsToDynamicListMapper.map(
                 hearings,
-                Set.of(HmcStatus.AWAITING_ACTUALS, HmcStatus.COMPLETED),
+                Set.of(HmcStatus.AWAITING_ACTUALS, HmcStatus.COMPLETED, HmcStatus.CANCELLED, HmcStatus.ADJOURNED),
                 EnumSet.allOf(HearingType.class)
             )
         );

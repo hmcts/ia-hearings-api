@@ -32,7 +32,7 @@ import uk.gov.hmcts.reform.iahearingsapi.domain.service.HearingService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class RecordTheDecisionHearingsPreparerTest {
+class RecordAttendeesAndDurationHearingsPreparerTest {
 
     private static final long CASE_ID = 1234L;
 
@@ -46,7 +46,7 @@ class RecordTheDecisionHearingsPreparerTest {
     private HearingsGetResponse hearingsGetResponse;
 
     private final BailCase bailCase = new BailCase();
-    private RecordTheDecisionHearingsPreparer preparer;
+    private RecordAttendeesAndDurationHearingsPreparer preparer;
 
     @BeforeEach
     void setUp() {
@@ -56,22 +56,25 @@ class RecordTheDecisionHearingsPreparerTest {
         when(callback.getEvent()).thenReturn(Event.RECORD_ATTENDEES_AND_DURATION);
         when(hearingService.getHearings(CASE_ID)).thenReturn(hearingsGetResponse);
 
-        preparer = new RecordTheDecisionHearingsPreparer(hearingService);
+        preparer = new RecordAttendeesAndDurationHearingsPreparer(hearingService);
     }
 
     @Test
-    void should_list_hearings_of_any_type_awaiting_actuals_or_completed() {
+    void should_list_hearings_of_any_type_awaiting_actuals_completed_cancelled_or_adjourned() {
         when(hearingsGetResponse.getCaseHearings()).thenReturn(List.of(
             hearing("1", HearingType.BAIL, HmcStatus.AWAITING_ACTUALS),
             hearing("2", HearingType.BAIL, HmcStatus.LISTED),
             hearing("3", HearingType.SUBSTANTIVE, HmcStatus.AWAITING_ACTUALS),
-            hearing("4", HearingType.BAIL, HmcStatus.COMPLETED)
+            hearing("4", HearingType.BAIL, HmcStatus.COMPLETED),
+            hearing("5", HearingType.BAIL, HmcStatus.CANCELLED),
+            hearing("6", HearingType.BAIL, HmcStatus.ADJOURNED),
+            hearing("7", HearingType.BAIL, HmcStatus.AWAITING_LISTING)
         ));
 
         preparer.handle(ABOUT_TO_START, callback);
 
         DynamicList hearings = bailCase.read(ATTENDEES_AND_DURATION_HEARING, DynamicList.class).orElseThrow();
-        assertEquals(3, hearings.getListItems().size());
+        assertEquals(5, hearings.getListItems().size());
         assertEquals("1", hearings.getListItems().get(0).getCode());
         assertTrue(hearings.getListItems().get(0).getLabel().startsWith("Bail (Awaiting hearing details) - "));
         assertEquals("3", hearings.getListItems().get(1).getCode());
@@ -79,6 +82,10 @@ class RecordTheDecisionHearingsPreparerTest {
             .startsWith("Substantive (Awaiting hearing details) - "));
         assertEquals("4", hearings.getListItems().get(2).getCode());
         assertTrue(hearings.getListItems().get(2).getLabel().startsWith("Bail (Completed) - "));
+        assertEquals("5", hearings.getListItems().get(3).getCode());
+        assertTrue(hearings.getListItems().get(3).getLabel().startsWith("Bail (Cancelled) - "));
+        assertEquals("6", hearings.getListItems().get(4).getCode());
+        assertTrue(hearings.getListItems().get(4).getLabel().startsWith("Bail (Adjourned) - "));
     }
 
     @Test
