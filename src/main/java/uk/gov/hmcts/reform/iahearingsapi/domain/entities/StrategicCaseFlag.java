@@ -16,10 +16,9 @@ public class StrategicCaseFlag {
     public static String ROLE_ON_CASE_WITNESS = "Witness";
     public static String ROLE_ON_CASE_NLR = "Non-legal representative";
 
-    String partyName;
-    String roleOnCase;
-    @JsonProperty("details")
-    List<CaseFlagDetail> details;
+    @JsonProperty("partyName") String partyName;
+    @JsonProperty("roleOnCase") String roleOnCase;
+    @JsonProperty("details") List<CaseFlagDetail> details;
 
     public StrategicCaseFlag(String partyName, String roleOnCase, List<CaseFlagDetail> details) {
         this.partyName = partyName;
