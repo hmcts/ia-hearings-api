@@ -106,6 +106,7 @@ security:
       - "submitAppeal"
     # Bails events below should be removed once Bails service is undergoing IDAM to AM migration - see DIAC-855
     caseworker-ia-admofficer:
+      - "recordAttendeesAndDuration"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
     hearing-centre-admin:
@@ -113,6 +114,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -125,6 +127,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -137,6 +140,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -149,6 +153,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -161,6 +166,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -173,6 +179,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -187,6 +194,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -200,6 +208,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -213,6 +222,7 @@ security:
       - "editCaseListing"
       - "updateHearingRequest"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "endAppeal"
       - "updateInterpreterDetails"
       - "updateInterpreterBookingStatus"
@@ -223,18 +233,25 @@ security:
       - "restoreStateFromAdjourn"
     caseworker-ia-respondentofficer:
     caseworker-ia-iacjudge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     senior-judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     leadership-judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     fee-paid-judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     lead-judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     hearing-judge:
+      - "recordAttendeesAndDuration"
       - "decideAnApplication"
     ftpa-judge:
       - "decideAnApplication"
@@ -246,6 +263,7 @@ security:
       - "handleHearingException"
       - "cmrReListing"
       - "recordAdjournmentDetails"
+      - "recordAttendeesAndDuration"
       - "listCaseForFTOnly"
       - "cmrListing"
       - "decisionWithoutHearingListed"

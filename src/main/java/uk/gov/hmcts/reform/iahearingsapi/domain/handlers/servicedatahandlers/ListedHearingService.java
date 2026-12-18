@@ -1,40 +1,10 @@
 package uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers;
 
-import lombok.extern.slf4j.Slf4j;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCase;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.DynamicList;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceData;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.Value;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.bail.ListingEvent;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.ListingStatus;
-import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PartiesNotifiedResponse;
-import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.refdata.CourtVenue;
-
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
-
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.ARIA_LISTING_REFERENCE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.HEARING_CHANNEL;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.HEARINGS;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_CENTRE;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LIST_CASE_HEARING_DATE;
-import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.CURRENT_HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition.LISTING_LENGTH;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.IS_REMOTE_HEARING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.LISTING_EVENT;
@@ -42,14 +12,15 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDef
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.LISTING_HEARING_DURATION;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.LISTING_LOCATION;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.REF_DATA_LISTING_LOCATION;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCaseFieldDefinition.CURRENT_HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre.IAC_NATIONAL_VIRTUAL;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre.REMOTE_HEARING;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.CASE_REF;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.DURATION;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.HEARING_CHANNELS;
-import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.HEARING_VENUE_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.NEXT_HEARING_DATE;
+import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition.HEARING_ID;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo.NO;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.field.YesOrNo.YES;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel.ONPPRS;
@@ -62,6 +33,37 @@ import static uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandl
 import static uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers.HandlerUtils.isHearingListingStatus;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers.HandlerUtils.isHearingType;
 import static uk.gov.hmcts.reform.iahearingsapi.domain.handlers.servicedatahandlers.HandlerUtils.isHmcStatus;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCase;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.AsylumCaseFieldDefinition;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.BailCase;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.DynamicList;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingCentre;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.HearingDetails;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceData;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ServiceDataFieldDefinition;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.Value;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.bail.ListingEvent;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.ccd.HoursMinutes;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HearingChannel;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.HmcStatus;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.ListingStatus;
+import uk.gov.hmcts.reform.iahearingsapi.domain.entities.hmc.response.PartiesNotifiedResponse;
+import uk.gov.hmcts.reform.iahearingsapi.infrastructure.clients.model.refdata.CourtVenue;
 
 @Slf4j
 public class ListedHearingService {
@@ -132,6 +134,19 @@ public class ListedHearingService {
         );
         asylumCase.write(AsylumCaseFieldDefinition.CURRENT_HEARING_ID, newHearingId);
 
+        LocalDateTime nextHearingDate = getNextHearingDate(serviceData);
+        Integer duration = getDuration(serviceData);
+        Optional<List<HearingDetails>> maybeHearingDetailsList = asylumCase.read(HEARINGS);
+        List<HearingDetails> hearingDetailsList = maybeHearingDetailsList.orElse(new ArrayList<>());
+        List<HearingDetails> newHearingDetailsList = addOrReplaceHearingDetails(
+            hearingDetailsList,
+            newHearingId,
+            nextHearingDate,
+            duration
+        );
+        log.info("Writing {} {} to asylum case {}", HEARINGS, newHearingId, caseId);
+        asylumCase.write(HEARINGS, newHearingDetailsList);
+
         if (isAppealsLocationRefDataEnabled) {
             asylumCase.write(AsylumCaseFieldDefinition.IS_REMOTE_HEARING, isRemoteHearing(serviceData) ? YES : NO);
             log.info("updateListCaseHearingDetails for Case ID `{}` serviceData contains '{}", caseId, serviceData);
@@ -146,6 +161,31 @@ public class ListedHearingService {
             log.info("updateListCaseHearingDetails for Case ID `{}` listingLocation contains '{}'", caseId,
                 asylumCase.read(AsylumCaseFieldDefinition.LISTING_LOCATION).toString());
         }
+    }
+
+    protected List<HearingDetails> addOrReplaceHearingDetails(
+        List<HearingDetails> hearingDetailsList,
+        String hearingId,
+        LocalDateTime nextHearingDate,
+        Integer duration
+    ) {
+        Optional<HearingDetails> hearingDetailsOpt = hearingDetailsList.stream()
+            .filter(hearingDetails -> hearingId.equals(hearingDetails.getHearingID()))
+            .findFirst();
+        if (hearingDetailsOpt.isPresent()) {
+            HearingDetails hearingDetails = hearingDetailsOpt.get();
+            hearingDetailsList.remove(hearingDetails);
+        }
+
+        hearingDetailsList.add(
+            HearingDetails.builder()
+                .hearingID(hearingId)
+                .hearingDateTime(nextHearingDate)
+                .duration(duration)
+                .build()
+        );
+
+        return hearingDetailsList;
     }
 
     protected List<HearingChannel> getHearingChannels(ServiceData serviceData) {
@@ -199,6 +239,16 @@ public class ListedHearingService {
     protected String getHearingId(ServiceData serviceData) {
         return serviceData.read(HEARING_ID, String.class)
             .orElseThrow(() -> new IllegalStateException("hearing ID can not be null"));
+    }
+
+    protected LocalDateTime getNextHearingDate(ServiceData serviceData) {
+        return serviceData.read(NEXT_HEARING_DATE, LocalDateTime.class)
+            .orElseThrow(() -> new IllegalStateException("next hearing date can not be null"));
+    }
+
+    protected Integer getDuration(ServiceData serviceData) {
+        return serviceData.read(DURATION, Integer.class)
+            .orElseThrow(() -> new IllegalStateException("hearing duration can not be null"));
     }
 
     protected boolean isCaseManagementReview(ServiceData serviceData) {
